@@ -1,21 +1,19 @@
 ============================================================
    REPORTE EN VIVO - AGENTE SISMICO DEL PERU
-   Consulta: 04/09/2026 14:35 (hora Peru) | Fuente: IGP-CENSIS
+   Consulta: 05/09/2026 10:28 (hora Peru) | Fuente: IGP-CENSIS
 ============================================================
 
 RESUMEN RAPIDO
 --------------
-  Eventos nuevos        : 4 (4 replica(s))
+  Eventos nuevos        : ninguno desde la ultima consulta
   Alertas de riesgo     : NINGUNA
-  Secuencia mas activa  : M7.2 frente a Marcona (20/08) | 47 replicas | ultima: hoy 08:28
+  Secuencia mas activa  : M6.0 Chimbote (27/12) | 45 replicas | ultima: hoy 04:06
   Pronostico 30 dias    : 72% de un M>=5.0 | 17% de un M>=6.0
+  Zona mas propensa     : Piura (19% de un M>=5.0 en 30 dias)
 
 QUE PASO DESDE LA ULTIMA CONSULTA
 ---------------------------------
-  ayer 18:41 | M4.0 | Camaná               | REPLICA del M7.2 frente a Marcona (a 225 km)
-   hoy 05:18 | M3.9 | frente a Lima        | REPLICA del M7.2 frente a Marcona (a 364 km)
-   hoy 08:08 | M3.7 | Camaná               | REPLICA del M7.2 frente a Marcona (a 184 km)
-   hoy 08:28 | M3.5 | frente a Tacna       | REPLICA del M7.2 frente a Marcona (a 427 km)
+(nada nuevo)
 
 PRONOSTICO PARA TODO EL PERU (probabilidad de al menos un sismo)
 ----------------------------------------------------------------
@@ -30,25 +28,56 @@ Al menos un M>=7.0             1%       3%       7%
 
 Nota: pronostico estadistico de largo plazo (Gutenberg-Richter + Poisson); no predice fechas exactas.
 
+PRONOSTICO POR REGIONES (probabilidad de al menos un sismo)
+-----------------------------------------------------------
+Cada region es una ciudad: el sismo se asigna a la ciudad mas cercana (particion de Voronoi del Peru).
+Ley de Gutenberg-Richter por region (principales M>=5.0, 1960-hoy) + Poisson;
+los megasismos combinan el registro historico (1471-1959) con el instrumental.
+
+Region             M>=5.0 (7/30/90d)   M>=6.0 (7/30/90d)  Megasismo (desde 1471)         Ultimo megasismo
+Piura                     5%/19%/46%            0%/1%/3%  cada ~20 anos (n=2, M>=7.5)    hace 72 anos (1953)
+Moyobamba                 4%/15%/39%            1%/2%/7%  cada ~38 anos (n=3, M>=7.5)    hace 7 anos (2019)
+Pucallpa                  4%/15%/38%            0%/2%/6%  sin registro                   -
+Tacna                     3%/13%/33%            0%/1%/3%  cada ~29 anos (n=11, M>=7.5)   hace 157 anos (1869)
+Chimbote                   2%/9%/26%            0%/2%/5%  cada ~75 anos (n=5, M>=7.5)    hace 30 anos (1996)
+Ica                        2%/8%/21%            0%/1%/3%  cada ~107 anos (n=3, M>=7.5)   hace 19 anos (2007)
+Marcona                    2%/7%/21%            0%/1%/4%  cada ~44 anos (n=4, M>=7.5)    hace 30 anos (1996)
+Camaná                     2%/7%/19%            0%/1%/4%  cada ~32 anos (n=14, M>=7.5)   hace 24 anos (2001)
+Lima                       2%/7%/19%            0%/1%/2%  cada ~30 anos (n=14, M>=7.5)   hace 51 anos (1974)
+Huancayo                   2%/6%/18%            0%/1%/1%  cada ~52 anos (n=6, M>=7.5)    hace 129 anos (1897)
+Trujillo                   1%/5%/15%            0%/0%/1%  cada ~19 anos (n=2, M>=7.5)    hace 367 anos (1658)
+Arequipa                   1%/4%/12%            0%/1%/2%  cada ~27 anos (n=15, M>=7.5)   hace 62 anos (1960)
+Cusco                      1%/4%/11%            0%/1%/4%  cada ~18 anos (n=3, M>=7.5)    hace 11 anos (2015)
+Iquitos                     1%/3%/9%            0%/0%/1%  sin registro                   -
+Chiclayo                    1%/3%/9%            0%/1%/2%  cada ~19 anos (n=2, M>=7.5)    hace 367 anos (1658)
+Ayacucho                    1%/3%/8%            0%/0%/0%  cada ~34 anos (n=9, M>=7.0)    hace 67 anos (1958)
+Puno                        1%/2%/7%            0%/1%/2%  cada ~41 anos (n=10, M>=7.5)   hace 59 anos (1963)
+
+Nota: 'pocos datos' = menos de 20 principales M>=5.0 en la region desde 1960; 'sin registro' = sin recurrencia estimable desde 1471.
+Poisson es 'sin memoria': la probabilidad no crece con los anos transcurridos.
+La columna 'Ultimo' deja ver brechas: si lleva mas anos que la recurrencia
+media (ej. 60 anos con 'cada ~30'), la zona esta 'atrasada' (brecha sismica).
+
 Registro historico del Peru (desde 1552): 37 megasismos M >= 7.5 en 407 anos -> uno cada ~11 anos.
 
 SECUENCIAS ACTIVAS (con replicas en los ultimos 30 dias)
 --------------------------------------------------------
-M7.2 frente a Marcona (20/08) | 47 replicas | ultima: hoy 08:28
-M6.0 Chimbote (27/12) | 44 replicas | ultima: ayer 12:14
+M6.0 Chimbote (27/12) | 45 replicas | ultima: hoy 04:06
+M7.2 frente a Marcona (20/08) | 47 replicas | ultima: ayer 08:28
 M4.2 frente a Piura (27/08) | 1 replicas | ultima: 31/08 05:26
 M6.5 frente a Tacna (25/05) | 11 replicas | ultima: 30/08 00:19
 M4.9 Camaná (04/07) | 4 replicas | ultima: 20/08 08:29
 
 ULTIMOS 20 EVENTOS DEL PERU (clasificados por el agente)
 --------------------------------------------------------
-   hoy 08:28 | M3.5 | frente a Tacna       | REPLICA del M7.2 frente a Marcona (a 427 km)
-   hoy 08:08 | M3.7 | Camaná               | REPLICA del M7.2 frente a Marcona (a 184 km)
-   hoy 05:18 | M3.9 | frente a Lima        | REPLICA del M7.2 frente a Marcona (a 364 km)
-  ayer 18:41 | M4.0 | Camaná               | REPLICA del M7.2 frente a Marcona (a 225 km)
-  ayer 12:14 | M3.4 | Trujillo             | REPLICA del M6.0 Chimbote (a 216 km)
-  ayer 08:54 | M4.0 | Ica                  | REPLICA del M7.2 frente a Marcona (a 216 km)
-  ayer 06:32 | M3.4 | Lima                 | REPLICA del M7.2 frente a Marcona (a 475 km)
+   hoy 04:06 | M3.8 | frente a Chiclayo    | REPLICA del M6.0 Chimbote (a 191 km)
+  ayer 08:28 | M3.5 | frente a Tacna       | REPLICA del M7.2 frente a Marcona (a 427 km)
+  ayer 08:08 | M3.7 | Camaná               | REPLICA del M7.2 frente a Marcona (a 184 km)
+  ayer 05:18 | M3.9 | frente a Lima        | REPLICA del M7.2 frente a Marcona (a 364 km)
+ 03/09 18:41 | M4.0 | Camaná               | REPLICA del M7.2 frente a Marcona (a 225 km)
+ 03/09 12:14 | M3.4 | Trujillo             | REPLICA del M6.0 Chimbote (a 216 km)
+ 03/09 08:54 | M4.0 | Ica                  | REPLICA del M7.2 frente a Marcona (a 216 km)
+ 03/09 06:32 | M3.4 | Lima                 | REPLICA del M7.2 frente a Marcona (a 475 km)
  01/09 19:39 | M3.5 | frente a Chiclayo    | PRINCIPAL (su secuencia lleva 0 replicas)
  01/09 10:16 | M3.4 | Lima                 | REPLICA del M7.2 frente a Marcona (a 410 km)
  01/09 02:57 | M3.5 | Huancayo             | REPLICA del M7.2 frente a Marcona (a 322 km)
@@ -61,7 +90,6 @@ ULTIMOS 20 EVENTOS DEL PERU (clasificados por el agente)
  31/08 03:22 | M3.6 | Arequipa             | REPLICA del M7.2 frente a Marcona (a 335 km)
  31/08 00:48 | M3.7 | Camaná               | REPLICA del M7.2 frente a Marcona (a 285 km)
  30/08 20:08 | M4.3 | Chimbote             | REPLICA del M6.0 Chimbote (a 57 km)
- 30/08 18:21 | M3.5 | zona de Huancayo     | REPLICA del M7.2 frente a Marcona (a 492 km)
 
-Graficos: salida\graficos\mapa_vivo.png, 07_gutenberg_richter.png, 08_probabilidades.png
-Nota tecnica: cerebro actualizado con 4 evento(s) nuevo(s) del IGP.
+Graficos: salida\graficos\mapa_vivo.png, 07_gutenberg_richter.png, 08_probabilidades.png, 09_probabilidades_regionales.png
+Nota tecnica: cerebro sin cambios desde la ultima consulta.

@@ -24,6 +24,7 @@ class MemoriaSismica:
     ajustes_omori: list = field(default_factory=list)
     delta_bath_medio: float | None = None
     pronostico: dict | None = None
+    pronostico_regional: list = field(default_factory=list)
     metricas: dict = field(default_factory=dict)
 
     def resumen(self) -> str:
@@ -50,4 +51,7 @@ class MemoriaSismica:
             lineas.append(
                 f"Ley de Bath observada: delta M medio = {self.delta_bath_medio:.2f}"
             )
+        if self.pronostico_regional:
+            con_datos = sum(1 for z in self.pronostico_regional if z["probabilidades"])
+            lineas.append(f"Pronostico regional: {con_datos} zonas con datos suficientes")
         return "\n".join(lineas)

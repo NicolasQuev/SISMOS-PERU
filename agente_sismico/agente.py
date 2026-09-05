@@ -24,6 +24,7 @@ import pandas as pd
 
 from . import accion
 from . import pronostico
+from . import regiones
 from .memoria import MemoriaSismica
 from .percepcion import sensor_historico, sensor_instrumental, sensor_igp_en_vivo
 from .razonamiento import (
@@ -120,6 +121,11 @@ class AgenteSismico:
 
         print("[RAZONAMIENTO] Fase 3c: pronostico estadistico (Gutenberg-Richter)...")
         self.memoria.pronostico = pronostico.calcular_pronostico(etiquetado)
+        if self.memoria.historico is not None:
+            print("[RAZONAMIENTO] Fase 3d: pronostico regional (zonas por ciudad)...")
+            self.memoria.pronostico_regional = regiones.calcular_pronostico_regionales(
+                etiquetado, self.memoria.historico
+            )
         self._guardar_cerebro()
 
     def actuar(self) -> None:
@@ -172,6 +178,11 @@ class AgenteSismico:
                 self.memoria.pronostico,
                 os.path.join(carpeta_graficos, "08_probabilidades.png"),
             )
+        if self.memoria.pronostico_regional:
+            accion.grafico_probabilidades_regionales(
+                self.memoria.pronostico_regional,
+                os.path.join(carpeta_graficos, "09_probabilidades_regionales.png"),
+            )
         print(f"[ACCION] Salidas en: {os.path.abspath(carpeta)}")
 
     def retroalimentar(self) -> None:
@@ -203,6 +214,14 @@ class AgenteSismico:
         lineas.append("")
         lineas.append("PRONOSTICO ESTADISTICO DE SISMICIDAD (todo el Peru):")
         lineas.extend(accion.tabla_pronostico(self.memoria.pronostico))
+        if self.memoria.pronostico_regional:
+            lineas.append("")
+            lineas.append("PRONOSTICO REGIONAL (30 dias, circulos por ciudad):")
+            lineas.extend(
+                accion.tabla_pronostico_regional(
+                    self.memoria.pronostico_regional, ventanas=(30,)
+                )
+            )
         historica = pronostico.estadistica_historica(self.memoria.historico)
         if historica:
             lineas.append("")
@@ -382,7 +401,14 @@ class AgenteSismico:
         ruta_mapa = self._mapa_vivo(etiquetado)
         pron = pronostico.calcular_pronostico(etiquetado)
         self.memoria.pronostico = pron
-        self._graficos_pronostico(etiquetado, pron)
+        pron_reg = []
+        if self.memoria.historico is not None:
+            print("[VIVO] Calculando pronostico regional por ciudades...")
+            pron_reg = regiones.calcular_pronostico_regionales(
+                etiquetado, self.memoria.historico
+            )
+            self.memoria.pronostico_regional = pron_reg
+        self._graficos_pronostico(etiquetado, pron, pron_reg)
 
         texto = self._construir_reporte(
             ahora_peru,
@@ -391,6 +417,7 @@ class AgenteSismico:
             cajas_riesgo,
             n_replicas_nuevas,
             pron,
+            pron_reg,
             etiquetado,
             cuerpo_cerebro,
             ruta_mapa,
@@ -408,6 +435,7 @@ class AgenteSismico:
         cajas_riesgo: list,
         n_replicas_nuevas: int,
         pron: dict,
+        pron_reg: list,
         etiquetado: pd.DataFrame,
         cuerpo_cerebro: str,
         ruta_mapa: str | None,
@@ -457,6 +485,13 @@ class AgenteSismico:
                 f"  Pronostico 30 dias    : {p5:.0f}% de un M>=5.0 | {p6:.0f}% de un M>=6.0"
             )
 
+        if pron_reg and pron_reg[0]["probabilidades"].get(5.0):
+            mejor = pron_reg[0]
+            lineas.append(
+                f"  Zona mas propensa     : {mejor['zona']} "
+                f"({mejor['probabilidades'][5.0][30] * 100:.0f}% de un M>=5.0 en 30 dias)"
+            )
+
         lineas.extend(
             [
                 "",
@@ -484,6 +519,16 @@ class AgenteSismico:
             ]
         )
         lineas.extend(accion.tabla_pronostico(pron))
+
+        if pron_reg:
+            lineas.extend(
+                [
+                    "",
+                    "PRONOSTICO POR REGIONES (probabilidad de al menos un sismo)",
+                    "-----------------------------------------------------------",
+                ]
+            )
+            lineas.extend(accion.tabla_pronostico_regional(pron_reg))
 
         historica = pronostico.estadistica_historica(self.memoria.historico)
         if historica:
@@ -516,7 +561,8 @@ class AgenteSismico:
         if ruta_mapa:
             lineas.append(
                 "Graficos: salida\\graficos\\mapa_vivo.png, "
-                "07_gutenberg_richter.png, 08_probabilidades.png"
+                "07_gutenberg_richter.png, 08_probabilidades.png, "
+                "09_probabilidades_regionales.png"
             )
         lineas.append(f"Nota tecnica: cerebro {cuerpo_cerebro}.")
         return "\n".join(lineas)
@@ -609,7 +655,9 @@ class AgenteSismico:
             print(f"[VIVO] No se pudo generar el mapa en vivo: {error}")
             return None
 
-    def _graficos_pronostico(self, etiquetado: pd.DataFrame, pron: dict) -> None:
+    def _graficos_pronostico(
+        self, etiquetado: pd.DataFrame, pron: dict, pron_reg: list | None = None
+    ) -> None:
         """Genera las graficas del pronostico en el modo en vivo (silencioso si falla)."""
         if not pron:
             return
@@ -622,6 +670,11 @@ class AgenteSismico:
             accion.grafico_probabilidades(
                 pron, os.path.join(carpeta_graficos, "08_probabilidades.png")
             )
+            if pron_reg:
+                accion.grafico_probabilidades_regionales(
+                    pron_reg,
+                    os.path.join(carpeta_graficos, "09_probabilidades_regionales.png"),
+                )
         except Exception as error:
             print(f"[VIVO] No se pudieron generar las graficas del pronostico: {error}")
 
@@ -635,6 +688,7 @@ class AgenteSismico:
             "delta_bath_medio": self.memoria.delta_bath_medio,
             "ajustes_omori": self.memoria.ajustes_omori,
             "pronostico": self.memoria.pronostico,
+            "pronostico_regional": self.memoria.pronostico_regional,
             "creado": datetime.datetime.now().isoformat(timespec="seconds"),
         }
         os.makedirs(os.path.dirname(self.ruta_cerebro), exist_ok=True)
@@ -658,6 +712,7 @@ class AgenteSismico:
         self.memoria.delta_bath_medio = paquete["delta_bath_medio"]
         self.memoria.ajustes_omori = paquete.get("ajustes_omori", [])
         self.memoria.pronostico = paquete.get("pronostico")
+        self.memoria.pronostico_regional = paquete.get("pronostico_regional") or []
         print(f"[MEMORIA] Cerebro cargado desde disco (creado {paquete['creado']})")
         return True
 

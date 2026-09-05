@@ -480,3 +480,125 @@ def guardar_texto(texto: str, ruta: str) -> str:
     with open(ruta, "w", encoding="utf-8") as archivo:
         archivo.write(texto + "\n")
     return ruta
+
+
+def tabla_pronostico_regional(
+    pron_reg: list, ventanas: tuple = (7, 30, 90)
+) -> list:
+    """Tabla legible del pronostico por regiones (una fila por ciudad)."""
+    if not pron_reg:
+        return ["(sin datos suficientes para el pronostico regional)"]
+    dias_txt = "/".join(str(d) for d in ventanas)
+    lineas = [
+        f"Cada region es una ciudad: el sismo se asigna a la ciudad mas cercana"
+        " (particion de Voronoi del Peru).",
+        "Ley de Gutenberg-Richter por region (principales M>=5.0, 1960-hoy) + Poisson;",
+        "los megasismos combinan el registro historico (1471-1959) con el instrumental.",
+        "",
+        f"{'Region':<16}{'M>=5.0 (' + dias_txt + 'd)':>20}{'M>=6.0 (' + dias_txt + 'd)':>20}"
+        f"  {'Megasismo (desde 1471)':<31}Ultimo megasismo",
+    ]
+    for zona in pron_reg:
+        celdas = []
+        for umbral in (5.0, 6.0):
+            probs = zona["probabilidades"].get(umbral)
+            if probs:
+                celdas.append("/".join(f"{probs[d] * 100:.0f}%" for d in ventanas))
+            else:
+                celdas.append("pocos datos")
+        mega = zona["megasismo"]
+        if mega:
+            mega_txt = f"cada ~{mega['cada_anos']:.0f} anos (n={mega['n']}, M>={mega['umbral']:.1f})"
+            ultimo_txt = f"hace {mega['anos_desde_ultimo']:.0f} anos ({mega['ultimo_anio']})"
+        else:
+            mega_txt = "sin registro"
+            ultimo_txt = "-"
+        lineas.append(
+            f"{zona['zona']:<16}{celdas[0]:>20}{celdas[1]:>20}"
+            f"  {mega_txt:<31}{ultimo_txt}"
+        )
+    lineas.append("")
+    lineas.append(
+        "Nota: 'pocos datos' = menos de 20 principales M>=5.0 en la region desde 1960;"
+        " 'sin registro' = sin recurrencia estimable desde 1471."
+    )
+    lineas.append(
+        "Poisson es 'sin memoria': la probabilidad no crece con los anos transcurridos."
+    )
+    lineas.append(
+        "La columna 'Ultimo' deja ver brechas: si lleva mas anos que la recurrencia"
+    )
+    lineas.append(
+        "media (ej. 60 anos con 'cada ~30'), la zona esta 'atrasada' (brecha sismica)."
+    )
+    return lineas
+
+
+def grafico_probabilidades_regionales(pron_reg: list, ruta: str) -> str | None:
+    """Mapa de circulos por region coloreado por probabilidad + ranking de barras."""
+    from matplotlib.cm import ScalarMappable
+    from matplotlib.colors import Normalize
+    from matplotlib.patches import Circle
+
+    zonas_con_datos = [z for z in pron_reg if z["probabilidades"].get(5.0)]
+    if not zonas_con_datos:
+        return None
+    fig, ejes = plt.subplots(
+        1, 2, figsize=(14, 9), gridspec_kw={"width_ratios": [1.1, 1]}
+    )
+    ax_mapa, ax_barras = ejes
+    valores = [z["probabilidades"][5.0][30] * 100 for z in zonas_con_datos]
+    norm = Normalize(vmin=0, vmax=max(max(valores), 1.0))
+    cmap = matplotlib.colormaps["YlOrRd"]
+
+    for zona in zonas_con_datos:
+        p30 = zona["probabilidades"][5.0][30] * 100
+        color = cmap(norm(p30))
+        radio_grados = zona["radio_km"] / 111.0
+        ax_mapa.add_patch(
+            Circle(
+                (zona["longitud"], zona["latitud"]),
+                radio_grados,
+                facecolor=color,
+                edgecolor="k",
+                linewidth=0.6,
+                alpha=0.45,
+                zorder=2,
+            )
+        )
+        ax_mapa.plot(
+            zona["longitud"], zona["latitud"], "o",
+            color="k", ms=3, zorder=3,
+        )
+        ax_mapa.text(
+            zona["longitud"], zona["latitud"] - 0.35, zona["zona"],
+            fontsize=6.5, ha="center", va="top", zorder=4,
+        )
+    ax_mapa.set_xlim(-85, -65)
+    ax_mapa.set_ylim(-21, 0)
+    ax_mapa.set_xlabel("Longitud (grados)")
+    ax_mapa.set_ylabel("Latitud (grados)")
+    ax_mapa.set_title("Region = ciudad mas cercana: probabilidad de al menos un M>=5.0 (30 dias)")
+    ax_mapa.grid(alpha=0.25)
+    ax_mapa.set_aspect("equal")
+    barra = fig.colorbar(ScalarMappable(norm=norm, cmap=cmap), ax=ax_mapa, fraction=0.04, pad=0.02)
+    barra.set_label("Probabilidad 30 dias (%)")
+
+    ordenadas = sorted(zonas_con_datos, key=lambda z: z["probabilidades"][5.0][30])
+    nombres = [z["zona"] for z in ordenadas]
+    valores_ordenados = [z["probabilidades"][5.0][30] * 100 for z in ordenadas]
+    barras = ax_barras.barh(
+        nombres, valores_ordenados,
+        color=[cmap(norm(v)) for v in valores_ordenados],
+        edgecolor="k", linewidth=0.4,
+    )
+    ax_barras.bar_label(barras, fmt="%.1f%%", fontsize=8, padding=2)
+    ax_barras.set_xlabel("Probabilidad (%)")
+    ax_barras.set_title("Proximos 30 dias, por region")
+    ax_barras.grid(alpha=0.25, axis="x")
+
+    fig.suptitle("Pronostico regional del Peru: cada sismo pertenece a la ciudad mas cercana")
+    fig.tight_layout()
+    fig.savefig(ruta, dpi=150)
+    plt.close(fig)
+    return ruta
