@@ -1,0 +1,53 @@
+"""Memoria del agente: estado interno que persiste entre percepciones y decisiones.
+
+Guarda el catalogo percibido, las secuencias principal-replica detectadas,
+los patrones aprendidos (leyes empiricas y modelos ML) y las metricas de
+desempeno. Es la 'libreta de aprendizaje' mencionada en la especificacion
+del agente: sin ella el agente no podria comparar un sismo nuevo con el pasado.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import pandas as pd
+
+
+@dataclass
+class MemoriaSismica:
+    """Estado interno del agente sismico."""
+
+    catalogo: pd.DataFrame | None = None
+    historico: pd.DataFrame | None = None
+    catalogo_etiquetado: pd.DataFrame | None = None
+    secuencias: pd.DataFrame | None = None
+    modelos: dict = field(default_factory=dict)
+    ajustes_omori: list = field(default_factory=list)
+    delta_bath_medio: float | None = None
+    pronostico: dict | None = None
+    metricas: dict = field(default_factory=dict)
+
+    def resumen(self) -> str:
+        """Resumen legible del estado interno actual."""
+        lineas = []
+        if self.catalogo is not None:
+            lineas.append(
+                f"Catalogo instrumental en memoria: {len(self.catalogo)} eventos "
+                f"({self.catalogo['datetime_utc'].min().date()} a "
+                f"{self.catalogo['datetime_utc'].max().date()})"
+            )
+        if self.historico is not None:
+            lineas.append(f"Catalogo historico en memoria: {len(self.historico)} eventos")
+        if self.catalogo_etiquetado is not None:
+            roles = self.catalogo_etiquetado["rol"].value_counts()
+            lineas.append(
+                f"Eventos etiquetados: {roles.get('principal', 0)} principales, "
+                f"{roles.get('replica', 0)} replicas"
+            )
+        if self.secuencias is not None:
+            con_replicas = (self.secuencias["n_replicas"] > 0).sum()
+            lineas.append(f"Secuencias con al menos una replica: {con_replicas}")
+        if self.delta_bath_medio is not None:
+            lineas.append(
+                f"Ley de Bath observada: delta M medio = {self.delta_bath_medio:.2f}"
+            )
+        return "\n".join(lineas)

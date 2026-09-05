@@ -1,0 +1,32 @@
+BACKTEST DEL PRONOSTICO SISMICO (validacion contra el pasado real)
+==================================================================
+Metodo: se entrena Gutenberg-Richter solo con sismos anteriores al
+corte, se predice el periodo posterior y se compara con lo ocurrido.
+
+Corte 2006-01-01: entrenado con 46 anos (1978 principales), predice 20.6 anos posteriores (b = 0.87)
+    Umbral |  Predicho |  Ocurrido |  P(>=1) | Resultado
+  M>=4.5   |     915.1 |      1328 |    100% | CONSISTENTE (real/predicho = 1.45)
+  M>=5.0   |     337.7 |       341 |    100% | CONSISTENTE (real/predicho = 1.01)
+  M>=5.5   |     124.6 |        99 |    100% | CONSISTENTE (real/predicho = 0.79)
+  M>=6.0   |      46.0 |        36 |    100% | CONSISTENTE (real/predicho = 0.78)
+  M>=7.0   |       6.3 |         9 |    100% | CONSISTENTE (real/predicho = 1.44)
+  Balance del corte: 5 de 5 umbrales consistentes (dentro del factor 0.5-2.0)
+
+Corte 2011-01-01: entrenado con 51 anos (2150 principales), predice 15.7 anos posteriores (b = 0.86)
+    Umbral |  Predicho |  Ocurrido |  P(>=1) | Resultado
+  M>=4.5   |     668.2 |      1156 |    100% | CONSISTENTE (real/predicho = 1.73)
+  M>=5.0   |     247.3 |       299 |    100% | CONSISTENTE (real/predicho = 1.21)
+  M>=5.5   |      91.5 |        83 |    100% | CONSISTENTE (real/predicho = 0.91)
+  M>=6.0   |      33.9 |        28 |    100% | CONSISTENTE (real/predicho = 0.83)
+  M>=7.0   |       4.6 |         8 |     99% | CONSISTENTE (real/predicho = 1.73)
+  Balance del corte: 5 de 5 umbrales consistentes (dentro del factor 0.5-2.0)
+
+Corte 2016-01-01: entrenado con 56 anos (2752 principales), predice 10.7 anos posteriores (b = 0.87)
+    Umbral |  Predicho |  Ocurrido |  P(>=1) | Resultado
+  M>=4.5   |     483.5 |       554 |    100% | CONSISTENTE (real/predicho = 1.15)
+  M>=5.0   |     178.2 |       184 |    100% | CONSISTENTE (real/predicho = 1.03)
+  M>=5.5   |      65.7 |        59 |    100% | CONSISTENTE (real/predicho = 0.90)
+  M>=6.0   |      24.2 |        19 |    100% | CONSISTENTE (real/predicho = 0.78)
+  M>=7.0   |       3.3 |         4 |     96% | CONSISTENTE (real/predicho = 1.22)
+  Balance del corte: 5 de 5 umbrales consistentes (dentro del factor 0.5-2.0)
+
