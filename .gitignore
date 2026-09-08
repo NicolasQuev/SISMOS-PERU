@@ -1,0 +1,6 @@
+# Entorno virtual de Python: se crea con ejecutar.bat o "python -m venv .venv"
+.venv/
+
+# Bytecode compilado
+__pycache__/
+*.py[cod]
