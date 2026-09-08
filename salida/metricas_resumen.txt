@@ -1,7 +1,7 @@
 RESUMEN DE DESEMPENO DEL AGENTE SISMICO
 =======================================
 Catalogo historico en memoria: 180 eventos
-Eventos etiquetados: 4196 principales, 21500 replicas
+Eventos etiquetados: 4197 principales, 21502 replicas
 Secuencias con al menos una replica: 1574
 Ley de Bath observada: delta M medio = 0.36
 Pronostico regional: 17 zonas con datos suficientes
@@ -9,26 +9,26 @@ Pronostico regional: 17 zonas con datos suficientes
 Secuencias Omori ajustadas : 50
 
 Modelo ML - numero de replicas (prueba 2016-2026):
-  MAE  = 2.83
-  RMSE = 33.48
-  R2   = 0.186
+  MAE  = 2.84
+  RMSE = 33.69
+  R2   = 0.175
 
 Modelo ML - magnitud maxima de replica (prueba):
   MAE  = 0.41
   RMSE = 0.53
-  R2   = 0.240
+  R2   = 0.239
 
 Importancia de variables (conteo):
   magnitud               0.625
   actividad_previa_30d   0.108
   latitud                0.058
-  longitud               0.052
+  longitud               0.051
   profundidad_km         0.047
   hora_sin               0.029
   hora_cos               0.028
   mes_cos                0.021
   mes_sin                0.020
-  zona                   0.012
+  zona                   0.013
 
 PRONOSTICO ESTADISTICO DE SISMICIDAD (todo el Peru):
 En promedio, un M >= 5.0 ocurre cada ~23 dias en el Peru (catalogo instrumental desde 1960, solo sismos principales, sin replicas; M >= 4.5 medido en los ultimos 10 anos).

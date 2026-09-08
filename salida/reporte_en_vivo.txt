@@ -1,20 +1,43 @@
 ============================================================
    REPORTE EN VIVO - AGENTE SISMICO DEL PERU
-   Consulta: 07/09/2026 19:28 (hora Peru) | Fuente: IGP-CENSIS
+   Consulta: 08/09/2026 11:37 (hora Peru) | Fuente: IGP-CENSIS
 ============================================================
 
 RESUMEN RAPIDO
 --------------
-  Eventos nuevos        : 2 (2 replica(s))
-  Alertas de riesgo     : NINGUNA
-  Secuencia mas activa  : M7.2 frente a Marcona (20/08) | 54 replicas | ultima: hoy 15:57
+  Eventos nuevos        : 3 (1 principal(es), 2 replica(s))
+  Alertas de riesgo     : 1 - VER SECCION DE ALERTAS
+  Secuencia mas activa  : M7.2 frente a Marcona (20/08) | 56 replicas | ultima: hoy 00:29
   Pronostico 30 dias    : 72% de un M>=5.0 | 17% de un M>=6.0
   Zona mas propensa     : Piura (19% de un M>=5.0 en 30 dias)
 
 QUE PASO DESDE LA ULTIMA CONSULTA
 ---------------------------------
-   hoy 13:27 | M4.2 | zona de Huancayo     | REPLICA del M7.2 frente a Marcona (a 488 km)
-   hoy 15:57 | M3.4 | Lima                 | REPLICA del M7.2 frente a Marcona (a 406 km)
+  ayer 20:41 | M3.6 | frente a Chiclayo    | SISMO PRINCIPAL (abre secuencia propia)
+  ayer 22:29 | M3.5 | Lima                 | REPLICA del M7.2 frente a Marcona (a 477 km)
+   hoy 00:29 | M3.4 | Arequipa             | REPLICA del M7.2 frente a Marcona (a 208 km)
+
+ALERTAS DE RIESGO (sismos principales nuevos)
+---------------------------------------------
+==========================================================
+  ALERTA SISMICA - AGENTE DE PREDICCION DE REPLICA PERU
+==========================================================
+MODO           : EN VIVO (fuente oficial IGP/CENSIS)
+EVENTO PERCIBIDO (sensor CENSIS/IGP):
+  Fecha/hora Peru: 2026-09-07 20:41:17
+  Magnitud       : 3.6 M
+  Epicentro      : lat -5.75, lon -78.69
+  Profundidad    : 14 km
+DECISION DEL AGENTE:
+  Clasificacion : SISMO PRINCIPAL (evento independiente, abre secuencia propia)
+  Nivel de riesgo de replicas : BAJO
+  Probabilidad de al menos una replica (sismos pasados similares): 0%
+  Replicas esperadas en la ventana : ~0.0
+  Magnitud maxima esperada de replica : sin replica significativa esperada
+  Radio de vigilancia : ~33 km alrededor del epicentro
+  Ventana de vigilancia : 14 dias (mayor actividad en las primeras 72 horas, ley de Omori)
+ACCION: notificar al COE y priorizar distritos dentro del radio indicado.
+==========================================================
 
 PRONOSTICO PARA TODO EL PERU (probabilidad de al menos un sismo)
 ----------------------------------------------------------------
@@ -63,20 +86,23 @@ Registro historico del Peru (desde 1552): 37 megasismos M >= 7.5 en 407 anos -> 
 
 SECUENCIAS ACTIVAS (con replicas en los ultimos 30 dias)
 --------------------------------------------------------
-M7.2 frente a Marcona (20/08) | 54 replicas | ultima: hoy 15:57
-M5.7 Pucallpa (30/07) | 5 replicas | ultima: ayer 05:52
+M7.2 frente a Marcona (20/08) | 56 replicas | ultima: hoy 00:29
+M5.7 Pucallpa (30/07) | 5 replicas | ultima: 06/09 05:52
 M6.0 Chimbote (27/12) | 46 replicas | ultima: 05/09 12:09
 M4.2 frente a Piura (27/08) | 1 replicas | ultima: 31/08 05:26
 M6.5 frente a Tacna (25/05) | 11 replicas | ultima: 30/08 00:19
 
 ULTIMOS 20 EVENTOS DEL PERU (clasificados por el agente)
 --------------------------------------------------------
-   hoy 15:57 | M3.4 | Lima                 | REPLICA del M7.2 frente a Marcona (a 406 km)
-   hoy 13:27 | M4.2 | zona de Huancayo     | REPLICA del M7.2 frente a Marcona (a 488 km)
-  ayer 19:54 | M3.6 | Camaná               | REPLICA del M7.2 frente a Marcona (a 318 km)
-  ayer 06:48 | M4.0 | Ayacucho             | REPLICA del M7.2 frente a Marcona (a 211 km)
-  ayer 05:52 | M4.0 | Pucallpa             | REPLICA del M5.7 Pucallpa (a 48 km)
-  ayer 04:14 | M4.4 | Camaná               | REPLICA del M7.2 frente a Marcona (a 320 km)
+   hoy 00:29 | M3.4 | Arequipa             | REPLICA del M7.2 frente a Marcona (a 208 km)
+  ayer 22:29 | M3.5 | Lima                 | REPLICA del M7.2 frente a Marcona (a 477 km)
+  ayer 20:41 | M3.6 | frente a Chiclayo    | PRINCIPAL (su secuencia lleva 0 replicas)
+  ayer 15:57 | M3.4 | Lima                 | REPLICA del M7.2 frente a Marcona (a 406 km)
+  ayer 13:27 | M4.2 | zona de Huancayo     | REPLICA del M7.2 frente a Marcona (a 488 km)
+ 06/09 19:54 | M3.6 | Camaná               | REPLICA del M7.2 frente a Marcona (a 318 km)
+ 06/09 06:48 | M4.0 | Ayacucho             | REPLICA del M7.2 frente a Marcona (a 211 km)
+ 06/09 05:52 | M4.0 | Pucallpa             | REPLICA del M5.7 Pucallpa (a 48 km)
+ 06/09 04:14 | M4.4 | Camaná               | REPLICA del M7.2 frente a Marcona (a 320 km)
  05/09 22:35 | M3.6 | zona de Huancayo     | REPLICA del M7.2 frente a Marcona (a 488 km)
  05/09 21:55 | M3.5 | Huancayo             | REPLICA del M7.2 frente a Marcona (a 261 km)
  05/09 12:09 | M3.8 | Chimbote             | REPLICA del M6.0 Chimbote (a 26 km)
@@ -88,9 +114,6 @@ ULTIMOS 20 EVENTOS DEL PERU (clasificados por el agente)
  03/09 12:14 | M3.4 | Trujillo             | REPLICA del M6.0 Chimbote (a 216 km)
  03/09 08:54 | M4.0 | Ica                  | REPLICA del M7.2 frente a Marcona (a 216 km)
  03/09 06:32 | M3.4 | Lima                 | REPLICA del M7.2 frente a Marcona (a 475 km)
- 01/09 19:39 | M3.5 | frente a Chiclayo    | PRINCIPAL (su secuencia lleva 0 replicas)
- 01/09 10:16 | M3.4 | Lima                 | REPLICA del M7.2 frente a Marcona (a 410 km)
- 01/09 02:57 | M3.5 | Huancayo             | REPLICA del M7.2 frente a Marcona (a 322 km)
 
 Graficos: salida\graficos\mapa_vivo.png, 07_gutenberg_richter.png, 08_probabilidades.png, 09_probabilidades_regionales.png
-Nota tecnica: cerebro actualizado con 2 evento(s) nuevo(s) del IGP.
+Nota tecnica: cerebro actualizado con 3 evento(s) nuevo(s) del IGP.
