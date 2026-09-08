@@ -1,7 +1,7 @@
 RESUMEN DE DESEMPENO DEL AGENTE SISMICO
 =======================================
 Catalogo historico en memoria: 180 eventos
-Eventos etiquetados: 4196 principales, 21491 replicas
+Eventos etiquetados: 4196 principales, 21500 replicas
 Secuencias con al menos una replica: 1574
 Ley de Bath observada: delta M medio = 0.36
 Pronostico regional: 17 zonas con datos suficientes
@@ -9,9 +9,9 @@ Pronostico regional: 17 zonas con datos suficientes
 Secuencias Omori ajustadas : 50
 
 Modelo ML - numero de replicas (prueba 2016-2026):
-  MAE  = 2.84
-  RMSE = 33.54
-  R2   = 0.182
+  MAE  = 2.83
+  RMSE = 33.48
+  R2   = 0.186
 
 Modelo ML - magnitud maxima de replica (prueba):
   MAE  = 0.41

@@ -8,7 +8,10 @@ Tres actuadores principales:
 """
 from __future__ import annotations
 
+import json
 import os
+import urllib.error
+import urllib.request
 
 import matplotlib
 
@@ -22,6 +25,9 @@ COLOR_REPLICA = "#e08214"
 COLOR_CONTEXTO = "#7f7f7f"
 
 ZONA_PERU = "America/Lima"
+URL_CONTORNO_PERU = (
+    "https://raw.githubusercontent.com/johan/world.geo.json/master/countries/PER.geo.json"
+)
 
 
 def a_hora_peru(fechas):
@@ -534,54 +540,181 @@ def tabla_pronostico_regional(
     return lineas
 
 
-def grafico_probabilidades_regionales(pron_reg: list, ruta: str) -> str | None:
-    """Mapa de circulos por region coloreado por probabilidad + ranking de barras."""
+def _contorno_peru(ruta_cache: str, url: str = URL_CONTORNO_PERU) -> list | None:
+    """Anillos (lon, lat) del contorno del Peru. Lo descarga una vez y lo cachea.
+
+    Devuelve None si no hay red y tampoco cache: el grafico sale con
+    cuadricula sola, sin mapa base, y la corrida nunca se rompe.
+    """
+    datos = None
+    if os.path.exists(ruta_cache):
+        try:
+            with open(ruta_cache, "r", encoding="utf-8") as archivo:
+                datos = json.load(archivo)
+        except (OSError, json.JSONDecodeError):
+            datos = None
+    if datos is None:
+        try:
+            peticion = urllib.request.Request(
+                url, headers={"User-Agent": "AgenteSismicoPeru/1.0"}
+            )
+            with urllib.request.urlopen(peticion, timeout=30) as respuesta:
+                datos = json.loads(respuesta.read().decode("utf-8"))
+            os.makedirs(os.path.dirname(ruta_cache), exist_ok=True)
+            with open(ruta_cache, "w", encoding="utf-8") as archivo:
+                json.dump(datos, archivo)
+        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as error:
+            print(f"[GRAFICO] Contorno del Peru no disponible ({error}); sin mapa base")
+            return None
+    anillos = []
+    for feature in datos.get("features", []):
+        geometria = feature.get("geometry", {})
+        if geometria.get("type") == "Polygon":
+            anillos.append(geometria["coordinates"][0])
+        elif geometria.get("type") == "MultiPolygon":
+            for poligono in geometria["coordinates"]:
+                anillos.append(poligono[0])
+    return anillos or None
+
+
+def _recortar_poligono(puntos: list, caja: tuple) -> list:
+    """Recorta un poligono al rectangulo caja=(x0, y0, x1, y1) via Sutherland-Hodgman."""
+    x0, y0, x1, y1 = caja
+
+    def dentro(punto, borde):
+        if borde == "oeste":
+            return punto[0] >= x0
+        if borde == "este":
+            return punto[0] <= x1
+        if borde == "sur":
+            return punto[1] >= y0
+        return punto[1] <= y1
+
+    def interseccion(a, b, borde):
+        if borde in ("oeste", "este"):
+            x = x0 if borde == "oeste" else x1
+            t = (x - a[0]) / (b[0] - a[0])
+            return (x, a[1] + t * (b[1] - a[1]))
+        y = y0 if borde == "sur" else y1
+        t = (y - a[1]) / (b[1] - a[1])
+        return (a[0] + t * (b[0] - a[0]), y)
+
+    salida = list(puntos)
+    for borde in ("oeste", "este", "sur", "norte"):
+        if not salida:
+            return []
+        entrada = salida
+        salida = []
+        for i in range(len(entrada)):
+            actual = entrada[i]
+            previo = entrada[i - 1]
+            if dentro(actual, borde):
+                if not dentro(previo, borde):
+                    salida.append(interseccion(previo, actual, borde))
+                salida.append(actual)
+            elif dentro(previo, borde):
+                salida.append(interseccion(previo, actual, borde))
+    return salida
+
+
+def _celdas_voronoi(ciudades: list, caja: tuple) -> dict:
+    """Poligono recortado de cada ciudad en la particion 'ciudad mas cercana'.
+
+    ciudades: lista de (nombre, latitud, longitud). Añade 4 puntos fantasma
+    en las esquinas lejanas del recuadro para que todas las celdas queden
+    acotadas, y recorta cada una a la caja del mapa.
+    """
+    from scipy.spatial import Voronoi
+
+    x0, y0, x1, y1 = caja
+    dx = x1 - x0
+    dy = y1 - y0
+    fantasmas = [
+        (x0 - 2 * dx, y0 - 2 * dy),
+        (x0 - 2 * dx, y1 + 2 * dy),
+        (x1 + 2 * dx, y0 - 2 * dy),
+        (x1 + 2 * dx, y1 + 2 * dy),
+    ]
+    puntos = [(lon, lat) for _nombre, lat, lon in ciudades] + fantasmas
+    voronoi = Voronoi(np.array(puntos))
+    celdas = {}
+    for indice in range(len(ciudades)):
+        region = voronoi.regions[voronoi.point_region[indice]]
+        if region and -1 not in region:
+            poligono = [tuple(voronoi.vertices[v]) for v in region]
+            celdas[indice] = _recortar_poligono(poligono, caja)
+    return celdas
+
+
+def grafico_probabilidades_regionales(
+    pron_reg: list, ruta: str, carpeta_cache: str | None = None
+) -> str | None:
+    """Mapa regional: contorno del Peru + celdas Voronoi por probabilidad + ranking."""
     from matplotlib.cm import ScalarMappable
     from matplotlib.colors import Normalize
-    from matplotlib.patches import Circle
 
     zonas_con_datos = [z for z in pron_reg if z["probabilidades"].get(5.0)]
     if not zonas_con_datos:
         return None
+
+    caja = (-85.0, -21.0, -65.0, 0.0)
+    x0, y0, x1, y1 = caja
+    ciudades = [(z["zona"], z["latitud"], z["longitud"]) for z in pron_reg]
+    prob_por_zona = {
+        z["zona"]: z["probabilidades"][5.0][30] * 100 for z in zonas_con_datos
+    }
+    celdas = _celdas_voronoi(ciudades, caja)
+    if carpeta_cache is None:
+        carpeta_cache = os.path.join(
+            os.path.dirname(os.path.dirname(ruta)), "datos_vivo"
+        )
+    anillos = _contorno_peru(os.path.join(carpeta_cache, "peru_contorno.json"))
+
     fig, ejes = plt.subplots(
-        1, 2, figsize=(14, 9), gridspec_kw={"width_ratios": [1.1, 1]}
+        1, 2, figsize=(14, 9), gridspec_kw={"width_ratios": [1.15, 1]}
     )
     ax_mapa, ax_barras = ejes
-    valores = [z["probabilidades"][5.0][30] * 100 for z in zonas_con_datos]
+    valores = list(prob_por_zona.values())
     norm = Normalize(vmin=0, vmax=max(max(valores), 1.0))
     cmap = matplotlib.colormaps["YlOrRd"]
 
-    for zona in zonas_con_datos:
-        p30 = zona["probabilidades"][5.0][30] * 100
-        color = cmap(norm(p30))
-        radio_grados = zona["radio_km"] / 111.0
-        ax_mapa.add_patch(
-            Circle(
-                (zona["longitud"], zona["latitud"]),
-                radio_grados,
-                facecolor=color,
-                edgecolor="k",
-                linewidth=0.6,
-                alpha=0.45,
-                zorder=2,
+    if anillos:
+        for anillo in anillos:
+            ax_mapa.fill(
+                [p[0] for p in anillo], [p[1] for p in anillo],
+                color="#e8e8e8", zorder=1,
             )
-        )
-        ax_mapa.plot(
-            zona["longitud"], zona["latitud"], "o",
-            color="k", ms=3, zorder=3,
-        )
+    for indice, (nombre, lat, lon) in enumerate(ciudades):
+        celda = celdas.get(indice) or []
+        if len(celda) >= 3:
+            xs = [p[0] for p in celda] + [celda[0][0]]
+            ys = [p[1] for p in celda] + [celda[0][1]]
+            valor = prob_por_zona.get(nombre)
+            color = cmap(norm(valor)) if valor is not None else "#ffffff"
+            ax_mapa.fill(xs, ys, color=color, alpha=0.85, zorder=2)
+            ax_mapa.plot(xs, ys, color="white", lw=1.0, zorder=2.5)
+    if anillos:
+        for anillo in anillos:
+            ax_mapa.plot(
+                [p[0] for p in anillo], [p[1] for p in anillo],
+                color="k", lw=1.2, zorder=3,
+            )
+    for _nombre, lat, lon in ciudades:
+        ax_mapa.plot(lon, lat, "o", color="k", ms=3.5, zorder=4)
         ax_mapa.text(
-            zona["longitud"], zona["latitud"] - 0.35, zona["zona"],
-            fontsize=6.5, ha="center", va="top", zorder=4,
+            lon, lat - 0.3, _nombre, fontsize=6.5, ha="center", va="top", zorder=4
         )
-    ax_mapa.set_xlim(-85, -65)
-    ax_mapa.set_ylim(-21, 0)
+    ax_mapa.set_xlim(x0, x1)
+    ax_mapa.set_ylim(y0, y1)
+    lat_media = np.mean([c[1] for c in ciudades])
+    ax_mapa.set_aspect(1.0 / np.cos(np.radians(lat_media)))
     ax_mapa.set_xlabel("Longitud (grados)")
     ax_mapa.set_ylabel("Latitud (grados)")
-    ax_mapa.set_title("Region = ciudad mas cercana: probabilidad de al menos un M>=5.0 (30 dias)")
+    ax_mapa.set_title("Region = ciudad mas cercana (Voronoi): P de al menos un M>=5.0 (30 dias)")
     ax_mapa.grid(alpha=0.25)
-    ax_mapa.set_aspect("equal")
-    barra = fig.colorbar(ScalarMappable(norm=norm, cmap=cmap), ax=ax_mapa, fraction=0.04, pad=0.02)
+    barra = fig.colorbar(
+        ScalarMappable(norm=norm, cmap=cmap), ax=ax_mapa, fraction=0.04, pad=0.02
+    )
     barra.set_label("Probabilidad 30 dias (%)")
 
     ordenadas = sorted(zonas_con_datos, key=lambda z: z["probabilidades"][5.0][30])
