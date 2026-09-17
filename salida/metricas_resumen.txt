@@ -1,28 +1,28 @@
 RESUMEN DE DESEMPENO DEL AGENTE SISMICO
 =======================================
 Catalogo historico en memoria: 180 eventos
-Eventos etiquetados: 4197 principales, 21502 replicas
-Secuencias con al menos una replica: 1574
+Eventos etiquetados: 4199 principales, 21526 replicas
+Secuencias con al menos una replica: 1576
 Ley de Bath observada: delta M medio = 0.36
 Pronostico regional: 17 zonas con datos suficientes
 
 Secuencias Omori ajustadas : 50
 
 Modelo ML - numero de replicas (prueba 2016-2026):
-  MAE  = 2.84
-  RMSE = 33.69
-  R2   = 0.175
+  MAE  = 2.83
+  RMSE = 33.61
+  R2   = 0.179
 
 Modelo ML - magnitud maxima de replica (prueba):
   MAE  = 0.41
-  RMSE = 0.53
-  R2   = 0.239
+  RMSE = 0.52
+  R2   = 0.242
 
 Importancia de variables (conteo):
   magnitud               0.625
   actividad_previa_30d   0.108
   latitud                0.058
-  longitud               0.051
+  longitud               0.053
   profundidad_km         0.047
   hora_sin               0.029
   hora_cos               0.028
@@ -34,7 +34,7 @@ PRONOSTICO ESTADISTICO DE SISMICIDAD (todo el Peru):
 En promedio, un M >= 5.0 ocurre cada ~23 dias en el Peru (catalogo instrumental desde 1960, solo sismos principales, sin replicas; M >= 4.5 medido en los ultimos 10 anos).
 
                            7 dias   30 dias  90 dias
-Al menos un M>=4.5            28%      75%      98%
+Al menos un M>=4.5            28%      75%      99%
 Al menos un M>=5.0            26%      72%      98%
 Al menos un M>=5.5            11%      38%      77%
 Al menos un M>=6.0             4%      17%      42%
@@ -49,7 +49,7 @@ los megasismos combinan el registro historico (1471-1959) con el instrumental.
 
 Region                  M>=5.0 (30d)        M>=6.0 (30d)  Megasismo (desde 1471)         Ultimo megasismo
 Piura                            19%                  1%  cada ~20 anos (n=2, M>=7.5)    hace 72 anos (1953)
-Moyobamba                        15%                  2%  cada ~38 anos (n=3, M>=7.5)    hace 7 anos (2019)
+Moyobamba                        15%                  3%  cada ~38 anos (n=3, M>=7.5)    hace 7 anos (2019)
 Pucallpa                         15%                  2%  sin registro                   -
 Tacna                            13%                  1%  cada ~29 anos (n=11, M>=7.5)   hace 157 anos (1869)
 Chimbote                          9%                  2%  cada ~75 anos (n=5, M>=7.5)    hace 30 anos (1996)

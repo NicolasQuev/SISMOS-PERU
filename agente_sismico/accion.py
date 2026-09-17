@@ -30,6 +30,48 @@ URL_CONTORNO_PERU = (
 )
 
 
+def _encabezado(ax, titulo: str, subtitulo: str, tamano: float = 14.0) -> None:
+    """Titulo principal con subtitulo en lenguaje llano, sin jerga."""
+    ax.set_title(titulo, fontsize=tamano, pad=30)
+    ax.text(
+        0.5,
+        1.015,
+        subtitulo,
+        transform=ax.transAxes,
+        ha="center",
+        va="bottom",
+        fontsize=10.0,
+        color="#555555",
+    )
+
+
+def _caja(ax, texto: str, x: float, y: float, ha: str = "left") -> None:
+    """Recuadro de texto explicativo dentro del grafico."""
+    ax.text(
+        x,
+        y,
+        texto,
+        transform=ax.transAxes,
+        ha=ha,
+        va="top",
+        fontsize=9.5,
+        bbox=dict(boxstyle="round,pad=0.5", facecolor="#fdf6ec", edgecolor="#d9b38c"),
+        zorder=6,
+    )
+
+
+def _error_medio(real, pred) -> tuple[float, float]:
+    """Error absoluto medio y R2 entre lo real y lo predicho."""
+    real = np.asarray(real, dtype=float)
+    pred = np.asarray(pred, dtype=float)
+    mae = float(np.mean(np.abs(real - pred)))
+    ss_res = float(np.sum((real - pred) ** 2))
+    ss_tot = float(np.sum((real - real.mean()) ** 2))
+    r2 = 1 - ss_res / ss_tot if ss_tot > 0 else float("nan")
+    return mae, r2
+
+
+
 def a_hora_peru(fechas):
     """Convierte fechas UTC a la hora oficial de Peru (America/Lima, UTC-5).
 
@@ -173,7 +215,7 @@ def tabla_pronostico(pronostico: dict) -> list:
 
 
 def grafico_gutenberg_richter(catalogo: pd.DataFrame, pronostico: dict, ruta: str) -> str:
-    """Curva de recurrencia observada frente a la recta de Gutenberg-Richter ajustada."""
+    """Cuantos sismos de cada magnitud ocurren al ano, explicado en lenguaje llano."""
     eventos = catalogo
     if "rol" in eventos.columns:
         eventos = eventos[eventos["rol"] == "principal"]
@@ -183,23 +225,73 @@ def grafico_gutenberg_richter(catalogo: pd.DataFrame, pronostico: dict, ruta: st
     observado = np.array([(eventos["magnitud"] >= m).sum() for m in bordes]) / anos
     mascara = observado > 0
     ajustado = 10 ** (pronostico["a"] - pronostico["b"] * bordes)
+    factor = 10 ** pronostico["b"]
 
-    fig, ax = plt.subplots(figsize=(9, 6))
+    fig, ax = plt.subplots(figsize=(10.5, 7))
     ax.scatter(
-        bordes[mascara], observado[mascara], s=25, c=COLOR_PRINCIPAL,
-        label="Observado (catalogo IGP)", zorder=3,
+        bordes[mascara],
+        observado[mascara],
+        s=85,
+        c=COLOR_PRINCIPAL,
+        edgecolor="white",
+        linewidth=0.9,
+        zorder=3,
+        label="Datos reales del catalogo del IGP",
     )
-    ax.plot(bordes, ajustado, c="k", lw=2, label="Ajuste Gutenberg-Richter")
-    ax.axvline(pronostico["mc"], c=COLOR_REPLICA, ls=":", lw=1.5,
-               label=f"Completitud M >= {pronostico['mc']}")
+    ax.plot(
+        bordes,
+        ajustado,
+        c="k",
+        lw=2.5,
+        zorder=2,
+        label="Patron que sigue la naturaleza (ajuste del agente)",
+    )
+    ax.axvline(
+        pronostico["mc"],
+        c=COLOR_REPLICA,
+        ls="--",
+        lw=2,
+        zorder=1,
+        label=f"Desde M {pronostico['mc']:.1f} el registro es confiable",
+    )
     ax.set_yscale("log")
-    ax.set_xlabel("Magnitud (M)")
-    ax.set_ylabel("Sismos principales por ano (M >= magnitud)")
-    ax.set_title(
-        f"Ley de Gutenberg-Richter del Peru: b = {pronostico['b']:.2f} "
-        f"(catalogo desde {pronostico['fecha_inicio'].year})"
+    ax.set_xlabel("Magnitud: a la izquierda los sismos moderados, a la derecha los grandes")
+    ax.set_ylabel(
+        "Sismos por ano de esa magnitud o mayor\n(escala logaritmica: cada linea horizontal es 10 veces mas)"
     )
-    ax.legend()
+    _encabezado(
+        ax,
+        "Cuantos sismos de cada tamano ocurren en el Peru",
+        f"Solo sismos principales (sin replicas), catalogo del IGP desde "
+        f"{pronostico['fecha_inicio'].year}.",
+    )
+
+    indice_cinco = int(np.where(bordes == pronostico["mc"])[0][0])
+    if observado[indice_cinco] > 0:
+        dias_entre = 365.25 / observado[indice_cinco]
+        ax.annotate(
+            f"Aqui: ~{observado[indice_cinco]:.0f} sismos M>={pronostico['mc']:.1f} por ano\n"
+            f"(uno cada ~{dias_entre:.0f} dias)",
+            xy=(bordes[indice_cinco], observado[indice_cinco]),
+            xytext=(55, -78),
+            textcoords="offset points",
+            fontsize=10,
+            arrowprops=dict(arrowstyle="-", color="#555555", lw=1),
+            bbox=dict(boxstyle="round,pad=0.4", facecolor="white", edgecolor="#bbbbbb"),
+            zorder=5,
+        )
+
+    _caja(
+        ax,
+        f"Ley de Gutenberg-Richter: por cada grado que sube la\n"
+        f"magnitud, hay ~{factor:.0f} veces menos sismos.\n"
+        f"Ejemplo: un M>=6.0 es ~{factor:.0f} veces menos frecuente\n"
+        f"que un M>=5.0. Ajuste del agente: b = {pronostico['b']:.2f}.",
+        0.98,
+        0.28,
+        ha="right",
+    )
+    ax.legend(fontsize=9.5, loc="upper right")
     ax.grid(alpha=0.25, which="both")
     fig.tight_layout()
     fig.savefig(ruta, dpi=150)
@@ -270,29 +362,42 @@ def grafico_mapa(
     catalogo_etiquetado: pd.DataFrame,
     ruta: str,
     historico: pd.DataFrame | None = None,
+    subtitulo: str | None = None,
+    carpeta_cache: str | None = None,
 ) -> str:
-    fig, ax = plt.subplots(figsize=(9, 12))
+    """Mapa del Peru: donde ocurren los sismos, de que tamano y que rol tienen."""
+    from matplotlib.lines import Line2D
+
+    from .zonas import CIUDADES_PERU
+
+    fig, ax = plt.subplots(figsize=(10.5, 12))
     principales = catalogo_etiquetado[catalogo_etiquetado["rol"] == "principal"]
     replicas = catalogo_etiquetado[catalogo_etiquetado["rol"] == "replica"]
-    if historico is not None and len(historico) > 0:
-        ax.scatter(
-            historico["longitud"],
-            historico["latitud"],
-            marker="^",
-            s=40,
-            c=COLOR_CONTEXTO,
-            alpha=0.6,
-            label="Sismo historico (1471-1959)",
-            linewidths=0,
+
+    if carpeta_cache is None:
+        carpeta_cache = os.path.join(
+            os.path.dirname(os.path.dirname(ruta)), "datos_vivo"
         )
+    anillos = _contorno_peru(os.path.join(carpeta_cache, "peru_contorno.json"))
+    if anillos:
+        for anillo in anillos:
+            ax.fill(
+                [p[0] for p in anillo], [p[1] for p in anillo],
+                color="#f4f1ea", zorder=0,
+            )
+            ax.plot(
+                [p[0] for p in anillo], [p[1] for p in anillo],
+                color="#9a9a9a", lw=0.9, zorder=1,
+            )
+
     ax.scatter(
         replicas["longitud"],
         replicas["latitud"],
         s=np.maximum((replicas["magnitud"] - 2.5) ** 3, 1),
         c=COLOR_REPLICA,
         alpha=0.35,
-        label="Replica",
         linewidths=0,
+        zorder=2,
     )
     ax.scatter(
         principales["longitud"],
@@ -300,17 +405,64 @@ def grafico_mapa(
         s=np.maximum((principales["magnitud"] - 2.5) ** 3, 1),
         c=COLOR_PRINCIPAL,
         alpha=0.5,
-        label="Sismo principal",
         linewidths=0,
+        zorder=3,
     )
-    ax.set_xlim(-85, -65)
-    ax.set_ylim(-21, 0)
+    if historico is not None and len(historico) > 0:
+        ax.scatter(
+            historico["longitud"],
+            historico["latitud"],
+            marker="^",
+            s=45,
+            c=COLOR_CONTEXTO,
+            alpha=0.65,
+            linewidths=0,
+            zorder=2,
+        )
+
+    for nombre, lat, lon, _costera in CIUDADES_PERU:
+        ax.plot(lon, lat, marker="s", ms=3.5, color="#4d4d4d", zorder=4)
+        ax.text(
+            lon + 0.15, lat, nombre, fontsize=7.5, color="#333333",
+            va="center", zorder=4,
+        )
+
+    def _punto(magnitud: float, etiqueta: str, color: str) -> Line2D:
+        tamano = float(np.sqrt(max((magnitud - 2.5) ** 3, 1))) * 0.85
+        return Line2D(
+            [], [], marker="o", linestyle="none", color=color,
+            markersize=tamano, alpha=0.75, label=etiqueta,
+        )
+
+    manejadores = [
+        _punto(5.5, "Sismo principal (M5.5)", COLOR_PRINCIPAL),
+        _punto(7.5, "Sismo principal (M7.5)", COLOR_PRINCIPAL),
+        _punto(5.0, "Replica de una secuencia", COLOR_REPLICA),
+        Line2D(
+            [], [], marker="^", linestyle="none", color=COLOR_CONTEXTO,
+            markersize=7, alpha=0.8, label="Registro historico (1471-1959)",
+        ),
+    ]
+    if historico is None or len(historico) == 0:
+        manejadores = manejadores[:3]
+
+    ax.set_xlim(-84.5, -67.5)
+    ax.set_ylim(-20.0, 2.0)
+    ax.set_aspect(1.0 / np.cos(np.radians(-9.0)))
     ax.set_xlabel("Longitud (grados)")
     ax.set_ylabel("Latitud (grados)")
-    ax.set_title("Distribucion espacial de la sismicidad del Peru (todo el territorio)")
-    ax.legend(loc="lower left", markerscale=0.5)
+    if subtitulo is None:
+        subtitulo = (
+            f"{len(catalogo_etiquetado)} sismos clasificados por el agente: "
+            f"el tamano del punto es la magnitud."
+        )
+    _encabezado(
+        ax,
+        "Mapa sismico del Peru: donde ocurren y que tan grandes son",
+        subtitulo,
+    )
+    ax.legend(handles=manejadores, loc="lower left", fontsize=9.5)
     ax.grid(alpha=0.25)
-    ax.set_aspect("equal")
     fig.tight_layout()
     fig.savefig(ruta, dpi=150)
     plt.close(fig)
@@ -318,37 +470,120 @@ def grafico_mapa(
 
 
 def grafico_omori(ajustes: list[dict], ruta: str) -> str | None:
+    """Como decaen las replicas dia a dia, con el acumulado en lenguaje llano.
+
+    Se muestra el caso mas claro: la secuencia de tamano medio (50-300 replicas)
+    que mejor sigue el patron (mayor R2, desempate por p cercano a 1). Las
+    secuencias gigantes de M8 no sirven de ejemplo porque sus ventanas de
+    declustering acumulan actividad durante anos.
+    """
     if not ajustes:
         return None
-    mejor = max(ajustes, key=lambda a: a["n_replicas"])
-    tiempos = mejor.pop("_tiempos_replicas", None)
-    if tiempos is None:
+    candidatas = [a for a in ajustes if 50 <= a.get("n_replicas", 0) <= 300]
+    if not candidatas:
+        candidatas = list(ajustes)
+
+    def _clave(ajuste: dict) -> tuple[float, float]:
+        r2 = ajuste.get("r2", 0.0)
+        r2 = r2 if r2 == r2 else -1.0
+        return (r2, -abs(ajuste.get("p", 0.0) - 1.0))
+
+    mejor = max(candidatas, key=_clave)
+    tiempos = mejor.get("_tiempos_replicas")
+    tiempo_principal = mejor.get("_tiempo_principal")
+    if tiempos is None or tiempo_principal is None:
         return None
-    dias = (tiempos - np.datetime64(mejor.pop("_tiempo_principal"))) / np.timedelta64(
-        1, "D"
-    )
+    dias = (tiempos - np.datetime64(tiempo_principal)) / np.timedelta64(1, "D")
     dias = dias[dias > 0]
+    if len(dias) < 10:
+        return None
+
     bordes = np.geomspace(0.05, 365.0, 30)
     conteos, _ = np.histogram(dias, bins=bordes)
     tasas = conteos / np.diff(bordes)
     centros = np.sqrt(bordes[:-1] * bordes[1:])
     mascara = tasas > 0
 
-    fig, ax = plt.subplots(figsize=(8, 6))
-    ax.scatter(centros[mascara], tasas[mascara], c=COLOR_PRINCIPAL, s=30, label="Tasa observada")
-    t_curva = np.geomspace(0.05, 365, 200)
-    curva = mejor["K"] / (t_curva + mejor["c"]) ** mejor["p"]
-    ax.plot(t_curva, curva, c="k", lw=2, label="Ajuste de Omori")
-    ax.set_xscale("log")
-    ax.set_yscale("log")
-    ax.set_xlabel("Tiempo desde el sismo principal (dias)")
-    ax.set_ylabel("Replicas por dia")
-    ax.set_title(
-        f"Ley de Omori: secuencia M{mejor['magnitud_principal']:.1f} "
-        f"({mejor['n_replicas']} replicas) - p={mejor['p']:.2f}, R2={mejor['r2']:.2f}"
+    fig, ejes = plt.subplots(1, 2, figsize=(14.5, 6.2))
+    ax_tasa, ax_acum = ejes
+
+    ax_tasa.scatter(
+        centros[mascara], tasas[mascara], s=55, c=COLOR_PRINCIPAL,
+        edgecolor="white", linewidth=0.7, zorder=3,
+        label="Replicas registradas por dia",
     )
-    ax.legend()
-    ax.grid(alpha=0.25, which="both")
+    t_curva = np.geomspace(0.05, 365, 300)
+    curva = mejor["K"] / (t_curva + mejor["c"]) ** mejor["p"]
+    ax_tasa.plot(
+        t_curva, curva, c="k", lw=2.2, zorder=2,
+        label="Ajuste de la ley de Omori",
+    )
+    ax_tasa.set_xscale("log")
+    ax_tasa.set_xlabel("Dias transcurridos desde el sismo principal (escala logaritmica)")
+    ax_tasa.set_ylabel("Replicas por dia")
+    _encabezado(
+        ax_tasa,
+        "Cada dia hay menos replicas",
+        f"Ejemplo: sismo M{mejor['magnitud_principal']:.1f} de "
+        f"{tiempo_principal.year}, con {mejor['n_replicas']} replicas "
+        "(el caso mas claro entre las secuencias de tamano medio).",
+    )
+    _caja(
+        ax_tasa,
+        f"p = {mejor['p']:.2f}, cerca del clasico (1.0)\n"
+        f"R2 = {mejor['r2']:.2f}: calidad del ajuste",
+        0.03,
+        0.97,
+    )
+
+    dias_ordenados = np.sort(dias)
+    acumulado = np.arange(1, len(dias_ordenados) + 1) / len(dias_ordenados) * 100
+    ax_acum.plot(
+        dias_ordenados, acumulado, c=COLOR_PRINCIPAL, lw=2.5, zorder=3,
+        label="Replicas acumuladas",
+    )
+    mediana = float(np.percentile(dias_ordenados, 50))
+    ax_acum.axvline(mediana, c="k", ls="--", lw=1.4, zorder=2)
+    ax_acum.plot([mediana], [50], "o", color="k", ms=7, zorder=4)
+    ax_acum.annotate(
+        f"La mitad de las replicas\nocurre en los primeros {mediana:.0f} dias",
+        xy=(mediana, 50),
+        xytext=(28, -34),
+        textcoords="offset points",
+        fontsize=10,
+        arrowprops=dict(arrowstyle="->", color="#555555", lw=1.2),
+        bbox=dict(boxstyle="round,pad=0.4", facecolor="white", edgecolor="#bbbbbb"),
+        zorder=5,
+    )
+    ax_acum.set_xscale("log")
+    ax_acum.set_ylim(0, 104)
+    ax_acum.set_yticks([0, 25, 50, 75, 100])
+    ax_acum.set_xlabel("Dias transcurridos desde el sismo principal (escala logaritmica)")
+    ax_acum.set_ylabel("Porcentaje acumulado de replicas (%)")
+    if mediana <= 30:
+        titulo_acum = "La actividad se concentra en las primeras semanas"
+    elif mediana <= 120:
+        titulo_acum = "La actividad se reparte en los primeros meses"
+    else:
+        titulo_acum = "La actividad se extiende durante anos"
+    _encabezado(
+        ax_acum,
+        titulo_acum,
+        "Porcentaje de todas las replicas que ya habia ocurrido en cada momento.",
+    )
+    pct_24h = float((dias <= 1).mean() * 100)
+    pct_7d = float((dias <= 7).mean() * 100)
+    _caja(
+        ax_acum,
+        f"Primeras 24 horas: {pct_24h:.0f}% de las replicas\n"
+        f"Primeros 7 dias: {pct_7d:.0f}% de las replicas",
+        0.03,
+        0.97,
+    )
+    ax_tasa.grid(alpha=0.25, which="both")
+    ax_tasa.legend(fontsize=9.5, loc="upper right")
+    ax_acum.grid(alpha=0.25, which="both")
+    ax_acum.legend(fontsize=9.5, loc="lower right")
     fig.tight_layout()
     fig.savefig(ruta, dpi=150)
     plt.close(fig)
@@ -392,28 +627,97 @@ def grafico_importancias(metricas: dict, ruta: str) -> str:
 
 
 def grafico_prediccion_vs_real(evaluacion: dict, ruta: str) -> str:
-    fig, ejes = plt.subplots(1, 2, figsize=(13, 6))
-    real, pred = evaluacion["conteo"]
-    ejes[0].scatter(real, pred, s=10, c=COLOR_PRINCIPAL, alpha=0.4, linewidths=0)
-    limite = max(np.max(real), np.max(pred)) * 1.05
-    ejes[0].plot([0, limite], [0, limite], c="k", ls="--", lw=1)
-    ejes[0].set_xlabel("Replicas reales")
-    ejes[0].set_ylabel("Replicas predichas")
-    ejes[0].set_title("Numero de replicas (set de prueba 2016-2026)")
-    ejes[0].grid(alpha=0.25)
+    """Prediccion contra realidad: sobre la linea punteada el agente acierta."""
+    fig, ejes = plt.subplots(1, 2, figsize=(14.5, 6.5))
 
-    real_m, pred_m = evaluacion["magnitud"]
-    ejes[1].scatter(real_m, pred_m, s=10, c=COLOR_REPLICA, alpha=0.4, linewidths=0)
-    limite_m = max(np.max(real_m), np.max(pred_m)) + 0.5
-    ejes[1].plot(
-        [min(real_m), limite_m], [min(real_m), limite_m], c="k", ls="--", lw=1
+    real, pred = (np.asarray(x, dtype=float) for x in evaluacion["conteo"])
+    mae, r2 = _error_medio(real, pred)
+    limite = max(
+        float(np.percentile(real, 99.5)), float(np.percentile(pred, 99.5)), 20.0
+    ) * 1.12
+    fuera = int(np.sum((real > limite) | (pred > limite)))
+    eje = ejes[0]
+    eje.scatter(
+        real, pred, s=40, c=COLOR_PRINCIPAL, alpha=0.45,
+        edgecolor="white", linewidth=0.3, zorder=3,
     )
-    ejes[1].set_xlabel("Magnitud maxima real")
-    ejes[1].set_ylabel("Magnitud maxima predicha")
-    ejes[1].set_title("Magnitud maxima de replica (set de prueba)")
-    ejes[1].grid(alpha=0.25)
-    fig.suptitle("Prediccion del agente frente a la realidad (datos no vistos)")
-    fig.tight_layout()
+    eje.plot([0, limite], [0, limite], c="k", ls="--", lw=1.7, zorder=2)
+    eje.set_xlim(0, limite)
+    eje.set_ylim(0, limite)
+    eje.set_xlabel("Replicas que REALMENTE ocurrieron")
+    eje.set_ylabel("Replicas que PREDIJO el agente")
+    _encabezado(
+        eje,
+        "Numero de replicas por secuencia",
+        "Cada punto es una secuencia real de 2016-2026 (datos que el modelo nunca vio).",
+    )
+    eje.text(
+        limite * 0.42,
+        limite * 0.42,
+        "Linea de acierto perfecto",
+        rotation=45,
+        transform_rotates_text=True,
+        rotation_mode="anchor",
+        fontsize=9.5,
+        color="#333333",
+        ha="left",
+        va="bottom",
+        bbox=dict(facecolor="white", alpha=0.8, edgecolor="none", pad=1.5),
+        zorder=5,
+    )
+    texto_conteo = f"Error promedio: {mae:.1f} replicas\nAcierto global (R2): {r2:.2f}"
+    if fuera:
+        texto_conteo += f"\n{fuera} secuencias muy grandes quedan fuera del recuadro"
+    _caja(eje, texto_conteo, 0.03, 0.97)
+    eje.grid(alpha=0.25)
+
+    real_m, pred_m = (np.asarray(x, dtype=float) for x in evaluacion["magnitud"])
+    mae_m, r2_m = _error_medio(real_m, pred_m)
+    minimo = min(float(np.min(real_m)), float(np.min(pred_m))) - 0.3
+    maximo = max(float(np.max(real_m)), float(np.max(pred_m))) + 0.4
+    eje_m = ejes[1]
+    eje_m.scatter(
+        real_m, pred_m, s=40, c=COLOR_REPLICA, alpha=0.45,
+        edgecolor="white", linewidth=0.3, zorder=3,
+    )
+    eje_m.plot([minimo, maximo], [minimo, maximo], c="k", ls="--", lw=1.7, zorder=2)
+    eje_m.text(
+        minimo + (maximo - minimo) * 0.42,
+        minimo + (maximo - minimo) * 0.42,
+        "Linea de acierto perfecto",
+        rotation=45,
+        transform_rotates_text=True,
+        rotation_mode="anchor",
+        fontsize=9.5,
+        color="#333333",
+        ha="left",
+        va="bottom",
+        bbox=dict(facecolor="white", alpha=0.8, edgecolor="none", pad=1.5),
+        zorder=5,
+    )
+    eje_m.set_xlim(minimo, maximo)
+    eje_m.set_ylim(minimo, maximo)
+    eje_m.set_xlabel("Magnitud de la mayor replica REAL")
+    eje_m.set_ylabel("Magnitud de la mayor replica PREDICHA")
+    _encabezado(
+        eje_m,
+        "Magnitud de la mayor replica",
+        "Mas cerca de la linea, mejor la prediccion de que tan fuerte sera la mayor replica.",
+    )
+    _caja(
+        eje_m,
+        f"Error promedio: {mae_m:.2f} grados de magnitud\n"
+        f"Acierto global (R2): {r2_m:.2f}",
+        0.03,
+        0.97,
+    )
+    eje_m.grid(alpha=0.25)
+
+    fig.suptitle(
+        "El agente frente a la realidad: que predijo y que paso de verdad",
+        fontsize=15,
+    )
+    fig.tight_layout(rect=(0, 0, 1, 0.96))
     fig.savefig(ruta, dpi=150)
     plt.close(fig)
     return ruta

@@ -649,7 +649,14 @@ class AgenteSismico:
             carpeta_graficos = os.path.join(self.carpeta_salida, "graficos")
             os.makedirs(carpeta_graficos, exist_ok=True)
             ruta = os.path.join(carpeta_graficos, "mapa_vivo.png")
-            accion.grafico_mapa(ventana, ruta)
+            accion.grafico_mapa(
+                ventana,
+                ruta,
+                subtitulo=(
+                    f"Sismos de los ultimos {dias} dias, clasificados por el agente: "
+                    "el tamano del punto es la magnitud."
+                ),
+            )
             return ruta
         except Exception as error:
             print(f"[VIVO] No se pudo generar el mapa en vivo: {error}")

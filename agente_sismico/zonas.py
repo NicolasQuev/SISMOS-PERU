@@ -9,6 +9,11 @@ sierra y selva para eventos continentales lejanos ('zona de Huancayo').
 """
 from __future__ import annotations
 
+import json
+import os
+
+import numpy as np
+
 from .razonamiento import distancia_haversine
 
 # (nombre, latitud, longitud, es_costera)
@@ -35,26 +40,85 @@ CIUDADES_PERU = [
 LIMITE_CIUDAD_KM = 110.0
 LIMITE_COSTA_KM = 450.0
 
+RUTA_CONTORNO = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "salida",
+    "datos_vivo",
+    "peru_contorno.json",
+)
+_ANILLOS: list | None = None
+_ANILLOS_CARGADOS = False
+
+
+def _anillos_peru() -> list | None:
+    """Anillos del contorno del Peru (cache local). None si no esta disponible."""
+    global _ANILLOS, _ANILLOS_CARGADOS
+    if _ANILLOS_CARGADOS:
+        return _ANILLOS
+    _ANILLOS_CARGADOS = True
+    try:
+        with open(RUTA_CONTORNO, "r", encoding="utf-8") as archivo:
+            datos = json.load(archivo)
+    except (OSError, ValueError):
+        return None
+    anillos = []
+    for feature in datos.get("features", []):
+        geometria = feature.get("geometry", {})
+        if geometria.get("type") == "Polygon":
+            anillos.append(np.asarray(geometria["coordinates"][0], dtype=float))
+        elif geometria.get("type") == "MultiPolygon":
+            for poligono in geometria["coordinates"]:
+                anillos.append(np.asarray(poligono[0], dtype=float))
+    _ANILLOS = anillos or None
+    return _ANILLOS
+
+
+def _sobre_tierra(latitud: float, longitud: float) -> bool | None:
+    """True si el punto cae dentro del contorno del Peru (tierra firme).
+
+    Devuelve None cuando el contorno no esta disponible: en ese caso el
+    llamador decide con una regla geografica simple.
+    """
+    anillos = _anillos_peru()
+    if not anillos:
+        return None
+    for anillo in anillos:
+        xs = anillo[:, 0]
+        ys = anillo[:, 1]
+        dentro = False
+        j = len(xs) - 1
+        for i in range(len(xs)):
+            if (ys[i] > latitud) != (ys[j] > latitud):
+                cruce = (xs[j] - xs[i]) * (latitud - ys[i]) / (ys[j] - ys[i]) + xs[i]
+                if longitud < cruce:
+                    dentro = not dentro
+            j = i
+        if dentro:
+            return True
+    return False
+
 
 def nombre_zona(latitud: float, longitud: float) -> str:
     """Devuelve el lugar peruano mas reconocible cerca del epicentro.
 
     Reglas:
     - Muy cerca de una ciudad (<= 110 km): el nombre directo.
-    - Lejos de la costa pero alineado con una ciudad costera: 'frente a X'.
-    - En el interior lejano: 'zona de {ciudad mas cercana}'.
+    - En el mar y alineado con una ciudad costera: 'frente a X'.
+    - En el interior: 'zona de {ciudad mas cercana}'.
     """
     mas_cercana, dist_cercana = None, None
-    mas_costera, dist_costera = None, None
+    mas_costera, dist_costera, lon_costera = None, None, None
     for nombre, lat_ciudad, lon_ciudad, es_costera in CIUDADES_PERU:
         distancia = distancia_haversine(latitud, longitud, lat_ciudad, lon_ciudad)
         if dist_cercana is None or distancia < dist_cercana:
             mas_cercana, dist_cercana = nombre, distancia
         if es_costera and (dist_costera is None or distancia < dist_costera):
-            mas_costera, dist_costera = nombre, distancia
+            mas_costera, dist_costera, lon_costera = nombre, distancia, lon_ciudad
 
     if dist_cercana <= LIMITE_CIUDAD_KM:
         return mas_cercana
     if dist_costera <= LIMITE_COSTA_KM and dist_costera <= dist_cercana * 1.5:
-        return f"frente a {mas_costera}"
+        en_tierra = _sobre_tierra(latitud, longitud)
+        if en_tierra is False or (en_tierra is None and longitud < lon_costera):
+            return f"frente a {mas_costera}"
     return f"zona de {mas_cercana}"
