@@ -193,10 +193,9 @@ def tabla_pronostico(pronostico: dict) -> list:
     if not pronostico:
         return ["(datos insuficientes para el pronostico)"]
     lineas = [
-        f"En promedio, un M >= 5.0 ocurre cada ~{pronostico['dias_esperados_proximo'][5.0]:.0f} dias "
-        f"en el Peru (catalogo instrumental desde "
-        f"{pronostico['fecha_inicio'].year}, solo sismos principales, sin replicas; "
-        "M >= 4.5 medido en los ultimos 10 anos).",
+        f"En el Peru ocurre un sismo de magnitud 5 o mas, en promedio, "
+        f"cada ~{pronostico['dias_esperados_proximo'][5.0]:.0f} dias.",
+        "Probabilidad de que ocurra al menos uno en los proximos dias:",
         "",
         f"{'':24}{'7 dias':>9}{'30 dias':>10}{'90 dias':>9}",
     ]
@@ -208,8 +207,7 @@ def tabla_pronostico(pronostico: dict) -> list:
         lineas.append(fila)
     lineas.append("")
     lineas.append(
-        "Nota: pronostico estadistico de largo plazo (Gutenberg-Richter + Poisson); "
-        "no predice fechas exactas."
+        "Nota: es un pronostico de probabilidades a largo plazo; no predice fechas exactas."
     )
     return lineas
 
@@ -800,10 +798,9 @@ def tabla_pronostico_regional(
         return ["(sin datos suficientes para el pronostico regional)"]
     dias_txt = "/".join(str(d) for d in ventanas)
     lineas = [
-        f"Cada region es una ciudad: el sismo se asigna a la ciudad mas cercana"
-        " (particion de Voronoi del Peru).",
-        "Ley de Gutenberg-Richter por region (principales M>=5.0, 1960-hoy) + Poisson;",
-        "los megasismos combinan el registro historico (1471-1959) con el instrumental.",
+        "Cada region es una ciudad: cada sismo se asigna a la ciudad mas cercana.",
+        "Probabilidad de un sismo de magnitud 5 o mas (y 6 o mas) en los proximos dias,",
+        "y cada cuanto suele ocurrir un terremoto muy grande (megasismo) en cada zona.",
         "",
         f"{'Region':<16}{'M>=5.0 (' + dias_txt + 'd)':>20}{'M>=6.0 (' + dias_txt + 'd)':>20}"
         f"  {'Megasismo (desde 1471)':<31}Ultimo megasismo",
@@ -829,17 +826,13 @@ def tabla_pronostico_regional(
         )
     lineas.append("")
     lineas.append(
-        "Nota: 'pocos datos' = menos de 20 principales M>=5.0 en la region desde 1960;"
-        " 'sin registro' = sin recurrencia estimable desde 1471."
+        "Nota: 'pocos datos' = hay pocos sismos registrados en esa zona;"
+        " 'sin registro' = no se puede estimar la frecuencia de megasismos."
     )
     lineas.append(
-        "Poisson es 'sin memoria': la probabilidad no crece con los anos transcurridos."
-    )
-    lineas.append(
-        "La columna 'Ultimo' deja ver brechas: si lleva mas anos que la recurrencia"
-    )
-    lineas.append(
-        "media (ej. 60 anos con 'cada ~30'), la zona esta 'atrasada' (brecha sismica)."
+        "La columna 'Ultimo megasismo' ayuda a ver zonas 'atrasadas': si una zona"
+        " lleva mas anos que su periodo tipico sin un gran sismo, podria estar"
+        " acumulando tension."
     )
     return lineas
 

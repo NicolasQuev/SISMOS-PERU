@@ -32,7 +32,7 @@ def main() -> None:
     agente.actuar()
     agente.retroalimentar()
     print()
-    print("Todo listo. Revisa: salida\\reporte_en_vivo.txt")
+    print("Todo listo. Revisa: salida/reporte_en_vivo.txt")
 
 
 if __name__ == "__main__":

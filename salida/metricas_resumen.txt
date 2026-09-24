@@ -1,74 +1,73 @@
 RESUMEN DE DESEMPENO DEL AGENTE SISMICO
 =======================================
 Catalogo historico en memoria: 180 eventos
-Eventos etiquetados: 4199 principales, 21526 replicas
-Secuencias con al menos una replica: 1576
-Ley de Bath observada: delta M medio = 0.36
+Eventos etiquetados: 8629 principales, 17116 replicas
+Secuencias con al menos una replica: 3240
+Ley de Bath observada: delta M medio = 0.38
 Pronostico regional: 17 zonas con datos suficientes
 
 Secuencias Omori ajustadas : 50
 
 Modelo ML - numero de replicas (prueba 2016-2026):
-  MAE  = 2.83
-  RMSE = 33.61
-  R2   = 0.179
+  MAE  = 1.30
+  RMSE = 4.10
+  R2   = 0.540
 
 Modelo ML - magnitud maxima de replica (prueba):
-  MAE  = 0.41
-  RMSE = 0.52
-  R2   = 0.242
+  MAE  = 0.29
+  RMSE = 0.39
+  R2   = 0.491
 
 Importancia de variables (conteo):
-  magnitud               0.625
-  actividad_previa_30d   0.108
-  latitud                0.058
-  longitud               0.053
-  profundidad_km         0.047
-  hora_sin               0.029
-  hora_cos               0.028
-  mes_cos                0.021
-  mes_sin                0.020
-  zona                   0.013
+  magnitud               0.466
+  actividad_previa_30d   0.167
+  profundidad_km         0.077
+  latitud                0.072
+  longitud               0.071
+  hora_cos               0.038
+  hora_sin               0.036
+  mes_cos                0.028
+  mes_sin                0.028
+  zona                   0.015
 
 PRONOSTICO ESTADISTICO DE SISMICIDAD (todo el Peru):
-En promedio, un M >= 5.0 ocurre cada ~23 dias en el Peru (catalogo instrumental desde 1960, solo sismos principales, sin replicas; M >= 4.5 medido en los ultimos 10 anos).
+En el Peru ocurre un sismo de magnitud 5 o mas, en promedio, cada ~10 dias.
+Probabilidad de que ocurra al menos uno en los proximos dias:
 
                            7 dias   30 dias  90 dias
-Al menos un M>=4.5            28%      75%      99%
-Al menos un M>=5.0            26%      72%      98%
-Al menos un M>=5.5            11%      38%      77%
-Al menos un M>=6.0             4%      17%      42%
-Al menos un M>=7.0             1%       3%       7%
+Al menos un M>=4.5            47%      93%     100%
+Al menos un M>=5.0            49%      95%     100%
+Al menos un M>=5.5            21%      63%      95%
+Al menos un M>=6.0             8%      29%      64%
+Al menos un M>=7.0             1%       4%      12%
 
-Nota: pronostico estadistico de largo plazo (Gutenberg-Richter + Poisson); no predice fechas exactas.
+Nota: es un pronostico de probabilidades a largo plazo; no predice fechas exactas.
 
 PRONOSTICO REGIONAL (30 dias, circulos por ciudad):
-Cada region es una ciudad: el sismo se asigna a la ciudad mas cercana (particion de Voronoi del Peru).
-Ley de Gutenberg-Richter por region (principales M>=5.0, 1960-hoy) + Poisson;
-los megasismos combinan el registro historico (1471-1959) con el instrumental.
+Cada region es una ciudad: cada sismo se asigna a la ciudad mas cercana.
+Probabilidad de un sismo de magnitud 5 o mas (y 6 o mas) en los proximos dias,
+y cada cuanto suele ocurrir un terremoto muy grande (megasismo) en cada zona.
 
 Region                  M>=5.0 (30d)        M>=6.0 (30d)  Megasismo (desde 1471)         Ultimo megasismo
-Piura                            19%                  1%  cada ~20 anos (n=2, M>=7.5)    hace 72 anos (1953)
-Moyobamba                        15%                  3%  cada ~38 anos (n=3, M>=7.5)    hace 7 anos (2019)
-Pucallpa                         15%                  2%  sin registro                   -
-Tacna                            13%                  1%  cada ~29 anos (n=11, M>=7.5)   hace 157 anos (1869)
-Chimbote                          9%                  2%  cada ~75 anos (n=5, M>=7.5)    hace 30 anos (1996)
-Ica                               8%                  1%  cada ~107 anos (n=3, M>=7.5)   hace 19 anos (2007)
-Marcona                           7%                  1%  cada ~44 anos (n=4, M>=7.5)    hace 30 anos (1996)
-Camaná                            7%                  1%  cada ~32 anos (n=14, M>=7.5)   hace 24 anos (2001)
-Lima                              7%                  1%  cada ~30 anos (n=14, M>=7.5)   hace 51 anos (1974)
-Huancayo                          6%                  1%  cada ~52 anos (n=6, M>=7.5)    hace 129 anos (1897)
-Trujillo                          5%                  0%  cada ~19 anos (n=2, M>=7.5)    hace 367 anos (1658)
-Arequipa                          4%                  1%  cada ~27 anos (n=15, M>=7.5)   hace 62 anos (1960)
-Cusco                             4%                  1%  cada ~18 anos (n=3, M>=7.5)    hace 11 anos (2015)
-Iquitos                           3%                  0%  sin registro                   -
-Chiclayo                          3%                  1%  cada ~19 anos (n=2, M>=7.5)    hace 367 anos (1658)
-Ayacucho                          3%                  0%  cada ~34 anos (n=9, M>=7.0)    hace 67 anos (1958)
-Puno                              2%                  1%  cada ~41 anos (n=10, M>=7.5)   hace 59 anos (1963)
+Pucallpa                         33%                  5%  cada ~11 anos (n=5, M>=7.0)    hace 8 anos (2019)
+Moyobamba                        26%                  4%  cada ~29 anos (n=4, M>=7.5)    hace 5 anos (2021)
+Piura                            24%                  2%  cada ~20 anos (n=2, M>=7.5)    hace 72 anos (1953)
+Tacna                            23%                  2%  cada ~29 anos (n=11, M>=7.5)   hace 157 anos (1869)
+Camaná                           19%                  3%  cada ~30 anos (n=15, M>=7.5)   hace 24 anos (2001)
+Ica                              17%                  2%  cada ~107 anos (n=3, M>=7.5)   hace 19 anos (2007)
+Marcona                          17%                  3%  cada ~44 anos (n=4, M>=7.5)    hace 30 anos (1996)
+Huancayo                         17%                  1%  cada ~52 anos (n=6, M>=7.5)    hace 129 anos (1897)
+Lima                             16%                  1%  cada ~30 anos (n=14, M>=7.5)   hace 51 anos (1974)
+Chimbote                         16%                  2%  cada ~75 anos (n=5, M>=7.5)    hace 30 anos (1996)
+Trujillo                         11%                  0%  cada ~19 anos (n=2, M>=7.5)    hace 367 anos (1658)
+Cusco                            11%                  3%  cada ~18 anos (n=3, M>=7.5)    hace 11 anos (2015)
+Arequipa                         10%                  1%  cada ~27 anos (n=15, M>=7.5)   hace 63 anos (1960)
+Ayacucho                         10%                  1%  cada ~34 anos (n=9, M>=7.0)    hace 67 anos (1958)
+Puno                              8%                  2%  cada ~41 anos (n=10, M>=7.5)   hace 61 anos (1963)
+Chiclayo                          8%                  1%  cada ~19 anos (n=2, M>=7.5)    hace 367 anos (1658)
+Iquitos                           4%                  0%  sin registro                   -
 
-Nota: 'pocos datos' = menos de 20 principales M>=5.0 en la region desde 1960; 'sin registro' = sin recurrencia estimable desde 1471.
-Poisson es 'sin memoria': la probabilidad no crece con los anos transcurridos.
-La columna 'Ultimo' deja ver brechas: si lleva mas anos que la recurrencia
-media (ej. 60 anos con 'cada ~30'), la zona esta 'atrasada' (brecha sismica).
+Nota: 'pocos datos' = hay pocos sismos registrados en esa zona; 'sin registro' = no se puede estimar la frecuencia de megasismos.
+La columna 'Ultimo megasismo' ayuda a ver zonas 'atrasadas': si una zona lleva mas anos que su periodo tipico sin un gran sismo, podria estar acumulando tension.
 
-REGISTRO HISTORICO (desde 1552): 37 megasismos M >= 7.5 en 407 anos -> uno cada ~11 anos.
+REGISTRO HISTORICO (desde 1552): 37 terremotos de magnitud 7.5 o mas en 407 anos -> uno cada ~11 anos.

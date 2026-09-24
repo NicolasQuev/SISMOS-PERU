@@ -22,6 +22,15 @@ from sklearn.cluster import KMeans
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
 
+# Ventanas espacio-temporales de Gardner-Knopoff para separar replicas.
+#
+# NOTA: la tabla clasica del USGS usa radios gigantes para sismos grandes
+# (M7 -> 510 km, M8 -> 1140 km). Eso hace que un sismo independiente a 500 km
+# de distancia (ej. en Lima) quede etiquetado como "replica" de un sismo de
+# Marcona, lo cual es fisicamente incorrecto. Por eso aqui se ACOTA el radio
+# a un maximo de 200 km y la ventana temporal a 365 dias (1 anio): la zona de
+# replicas real de un sismo es del orden del tamano de su ruptura (~100-200 km
+# en sismos grandes), no de todo el pais.
 TABLA_GARDNER_KNOPOFF = {
     2.5: (13.5, 3.0),
     3.0: (20.0, 6.0),
@@ -30,11 +39,11 @@ TABLA_GARDNER_KNOPOFF = {
     4.5: (67.0, 42.0),
     5.0: (100.0, 83.0),
     5.5: (150.0, 155.0),
-    6.0: (225.0, 290.0),
-    6.5: (340.0, 510.0),
-    7.0: (510.0, 790.0),
-    7.5: (760.0, 915.0),
-    8.0: (1140.0, 960.0),
+    6.0: (180.0, 180.0),
+    6.5: (190.0, 240.0),
+    7.0: (200.0, 300.0),
+    7.5: (200.0, 330.0),
+    8.0: (200.0, 365.0),
 }
 
 FEATURES = [

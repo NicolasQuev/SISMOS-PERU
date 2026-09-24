@@ -227,7 +227,7 @@ class AgenteSismico:
             lineas.append("")
             lineas.append(
                 f"REGISTRO HISTORICO (desde {historica['desde']}): "
-                f"{historica['n']} megasismos M >= {historica['umbral']} en "
+                f"{historica['n']} terremotos de magnitud {historica['umbral']} o mas en "
                 f"{historica['anos']:.0f} anos -> uno cada ~{historica['cada_anos']:.0f} anos."
             )
         texto = "\n".join(lineas)
@@ -534,8 +534,8 @@ class AgenteSismico:
         if historica:
             lineas.append("")
             lineas.append(
-                f"Registro historico del Peru (desde {historica['desde']}): "
-                f"{historica['n']} megasismos M >= {historica['umbral']} en "
+                f"Historia del Peru (desde {historica['desde']}): "
+                f"{historica['n']} terremotos de magnitud {historica['umbral']} o mas en "
                 f"{historica['anos']:.0f} anos -> uno cada ~{historica['cada_anos']:.0f} anos."
             )
 
@@ -560,7 +560,7 @@ class AgenteSismico:
         lineas.append("")
         if ruta_mapa:
             lineas.append(
-                "Graficos: salida\\graficos\\mapa_vivo.png, "
+                "Graficos: salida/graficos/mapa_vivo.png, "
                 "07_gutenberg_richter.png, 08_probabilidades.png, "
                 "09_probabilidades_regionales.png"
             )

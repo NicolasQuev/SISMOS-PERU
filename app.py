@@ -408,10 +408,10 @@ def tab_pronostico(cerebro: dict | None) -> None:
     if pron:
         st.dataframe(tabla_nacional(pron), hide_index=True)
         st.caption(
-            "Gutenberg-Richter (log10 tasa = a - b*M) ajustado con sismos principales "
-            f"M>=5.0 desde {fecha_peru(pron.get('fecha_inicio'), '%d/%m/%Y')}; "
-            f"el umbral M>=4.5 se mide en los ultimos 10 anos, donde el catalogo es completo. "
-            f"b = {pron.get('b', float('nan')):.2f}, a = {pron.get('a', float('nan')):.2f}."
+            "Cuantos sismos de cada tamano ocurren por ano en el Peru (ley de "
+            "Gutenberg-Richter), calculado con datos desde "
+            f"{fecha_peru(pron.get('fecha_inicio'), '%d/%m/%Y')}. "
+            f"Pendiente b = {pron.get('b', float('nan')):.2f} (valor tipico de Peru)."
         )
     else:
         st.info("Sin pronostico nacional.")
@@ -420,10 +420,9 @@ def tab_pronostico(cerebro: dict | None) -> None:
     if regional:
         st.dataframe(tabla_regional(regional), hide_index=True)
         st.caption(
-            "Cada region es una ciudad; el sismo pertenece a la ciudad mas cercana. "
-            "Las probabilidades usan solo principales M>=5.0 desde 1960; "
-            "'sin registro' indica que no hay recurrencia estimable de megasismos (1471-hoy). "
-            "Poisson es sin memoria: la probabilidad no crece con los anos transcurridos."
+            "Cada region es una ciudad: el sismo se asigna a la ciudad mas cercana. "
+            "'sin registro' = no hay datos suficientes para estimar cada cuanto hay un megasismo. "
+            "La probabilidad no aumenta con el tiempo transcurrido: es un promedio."
         )
     else:
         st.info("Sin pronostico regional.")
@@ -448,17 +447,14 @@ def tab_secuencias(cerebro: dict | None) -> None:
     st.subheader("Secuencias principales")
     with st.expander("Como leer esta tabla", expanded=False):
         st.markdown(
-            "- Cada fila es un **sismo principal** (el agente lo separo de sus "
-            "replicas) y resume la secuencia que abrio.\n"
-            "- **Replicas detectadas**: sismos menores dentro de la ventana "
-            "espacio-temporal de Gardner-Knopoff, cuya duracion depende de la "
-            "magnitud del principal (por eso hay secuencias que duran meses).\n"
-            "- **Mayor replica (M)**: magnitud del replicas mas fuerte de esa "
-            "secuencia.\n"
-            "- **Delta Bath**: magnitud del principal menos la de su mayor replica "
-            "(la ley de Bath clasica ronda 1.2; aca el promedio es menor).\n"
+            "- Cada fila es un **sismo principal** y resume su secuencia de replicas.\n"
+            "- **Replicas detectadas**: cuantos sismos menores ocurrieron despues, "
+            "cerca del principal.\n"
+            "- **Mayor replica (M)**: la replica mas fuerte de esa secuencia.\n"
+            "- **Delta Bath**: cuanto mas chica es la mayor replica respecto al "
+            "principal (suele ser ~1.2 magnitudes menos).\n"
             "- La tabla muestra primero las secuencias con **mas replicas**; "
-            "haz clic en cualquier encabezado para reordenar."
+            "haz clic en un encabezado para reordenar."
         )
     controles = st.columns(2)
     minimo = controles[0].slider(
