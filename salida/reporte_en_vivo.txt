@@ -1,13 +1,13 @@
 ============================================================
    REPORTE EN VIVO - AGENTE SISMICO DEL PERU
-   Consulta: 24/09/2026 09:59 (hora Peru) | Fuente: IGP-CENSIS
+   Consulta: 03/10/2026 10:43 (hora Peru) | Fuente: IGP-CENSIS
 ============================================================
 
 RESUMEN RAPIDO
 --------------
   Eventos nuevos        : ninguno desde la ultima consulta
   Alertas de riesgo     : NINGUNA
-  Secuencia mas activa  : M5.5 Piura (13/06) | 19 replicas | ultima: 22/09 22:45
+  Secuencia mas activa  : M5.4 zona de Moyobamba (10/09) | 6 replicas | ultima: ayer 10:27
   Pronostico 30 dias    : 95% de un M>=5.0 | 29% de un M>=6.0
   Zona mas propensa     : Pucallpa (33% de un M>=5.0 en 30 dias)
 
@@ -43,7 +43,7 @@ Tacna                     6%/23%/54%            0%/2%/6%  cada ~29 anos (n=11, M
 Camaná                    5%/19%/46%            1%/3%/8%  cada ~30 anos (n=15, M>=7.5)   hace 24 anos (2001)
 Ica                       4%/17%/44%            0%/2%/5%  cada ~107 anos (n=3, M>=7.5)   hace 19 anos (2007)
 Marcona                   4%/17%/43%            1%/3%/9%  cada ~44 anos (n=4, M>=7.5)    hace 30 anos (1996)
-Huancayo                  4%/17%/43%            0%/1%/3%  cada ~52 anos (n=6, M>=7.5)    hace 129 anos (1897)
+Huancayo                  4%/17%/42%            0%/1%/3%  cada ~52 anos (n=6, M>=7.5)    hace 129 anos (1897)
 Lima                      4%/16%/42%            0%/1%/4%  cada ~30 anos (n=14, M>=7.5)   hace 51 anos (1974)
 Chimbote                  4%/16%/41%            1%/2%/7%  cada ~75 anos (n=5, M>=7.5)    hace 30 anos (1996)
 Trujillo                  3%/11%/30%            0%/0%/1%  cada ~19 anos (n=2, M>=7.5)    hace 367 anos (1658)
@@ -61,34 +61,34 @@ Historia del Peru (desde 1552): 37 terremotos de magnitud 7.5 o mas en 407 anos 
 
 SECUENCIAS ACTIVAS (con replicas en los ultimos 30 dias)
 --------------------------------------------------------
-M5.5 Piura (13/06) | 19 replicas | ultima: 22/09 22:45
-M4.8 Lima (19/08) | 11 replicas | ultima: 21/09 22:15
-M5.4 zona de Cusco (14/07) | 9 replicas | ultima: 20/09 23:56
-M5.4 zona de Moyobamba (10/09) | 5 replicas | ultima: 19/09 07:46
-M4.4 Chiclayo (26/08) | 1 replicas | ultima: 18/09 14:32
+M5.4 zona de Moyobamba (10/09) | 6 replicas | ultima: ayer 10:27
+M4.9 Trujillo (20/09) | 2 replicas | ultima: ayer 05:13
+M4.8 Lima (19/08) | 13 replicas | ultima: 30/09 13:29
+M4.4 Lima (24/09) | 1 replicas | ultima: 30/09 03:52
+M5.4 zona de Cusco (14/07) | 10 replicas | ultima: 26/09 16:44
 
 ULTIMOS 20 EVENTOS DEL PERU (clasificados por el agente)
 --------------------------------------------------------
- 22/09 22:45 | M3.7 | zona de Piura        | REPLICA del M5.5 Piura (a 88 km)
- 22/09 04:56 | M4.2 | Arequipa             | PRINCIPAL (su secuencia lleva 0 replicas)
- 21/09 22:15 | M3.3 | Lima                 | REPLICA del M4.8 Lima (a 42 km)
- 21/09 22:03 | M3.3 | zona de Chiclayo     | PRINCIPAL (su secuencia lleva 0 replicas)
- 21/09 16:25 | M3.4 | zona de Piura        | REPLICA del M5.5 Piura (a 83 km)
- 21/09 01:39 | M3.7 | Lima                 | REPLICA del M4.8 Lima (a 62 km)
- 20/09 23:56 | M3.4 | Cusco                | REPLICA del M5.4 zona de Cusco (a 117 km)
- 20/09 22:58 | M4.9 | Trujillo             | PRINCIPAL (su secuencia lleva 0 replicas)
- 20/09 21:02 | M3.4 | Cusco                | REPLICA del M5.4 zona de Cusco (a 118 km)
- 20/09 20:07 | M4.0 | Cusco                | REPLICA del M5.4 zona de Cusco (a 118 km)
- 20/09 19:19 | M3.4 | Chimbote             | PRINCIPAL (su secuencia lleva 0 replicas)
- 19/09 07:46 | M4.5 | zona de Moyobamba    | REPLICA del M5.4 zona de Moyobamba (a 33 km)
- 19/09 02:12 | M5.2 | zona de Moyobamba    | REPLICA del M5.4 zona de Moyobamba (a 7 km)
- 18/09 14:32 | M4.0 | Chiclayo             | REPLICA del M4.4 Chiclayo (a 39 km)
- 18/09 01:41 | M3.5 | frente a Piura       | REPLICA del M4.0 frente a Piura (a 40 km)
- 17/09 17:29 | M3.7 | Piura                | REPLICA del M4.9 Piura (a 59 km)
- 17/09 05:32 | M4.0 | zona de Huancayo     | PRINCIPAL (su secuencia lleva 0 replicas)
- 16/09 22:26 | M3.6 | Piura                | REPLICA del M5.5 Piura (a 88 km)
- 16/09 01:38 | M3.5 | Arequipa             | PRINCIPAL (su secuencia lleva 0 replicas)
- 15/09 23:08 | M4.2 | frente a Chimbote    | REPLICA del M5.5 frente a Chimbote (a 32 km)
+  ayer 18:05 | M3.6 | Lima                 | PRINCIPAL (su secuencia lleva 0 replicas)
+  ayer 11:54 | M3.3 | Lima                 | PRINCIPAL (su secuencia lleva 0 replicas)
+  ayer 10:27 | M3.5 | zona de Moyobamba    | REPLICA del M5.4 zona de Moyobamba (a 74 km)
+  ayer 07:33 | M4.0 | zona de Huancayo     | PRINCIPAL (su secuencia lleva 0 replicas)
+  ayer 05:13 | M4.0 | Trujillo             | REPLICA del M4.9 Trujillo (a 42 km)
+  ayer 01:14 | M4.1 | Trujillo             | REPLICA del M4.9 Trujillo (a 55 km)
+ 01/10 18:35 | M3.9 | frente a Tacna       | PRINCIPAL (su secuencia lleva 0 replicas)
+ 30/09 13:29 | M3.5 | Lima                 | REPLICA del M4.8 Lima (a 72 km)
+ 30/09 11:12 | M4.0 | Lima                 | REPLICA del M4.8 Lima (a 60 km)
+ 30/09 09:25 | M3.5 | zona de Huancayo     | PRINCIPAL (su secuencia lleva 0 replicas)
+ 30/09 03:52 | M3.5 | Lima                 | REPLICA del M4.4 Lima (a 59 km)
+ 29/09 20:52 | M3.4 | Tacna                | PRINCIPAL (su secuencia lleva 0 replicas)
+ 29/09 13:01 | M3.5 | zona de Chiclayo     | PRINCIPAL (su secuencia lleva 0 replicas)
+ 29/09 05:22 | M5.2 | zona de Iquitos      | PRINCIPAL (su secuencia lleva 0 replicas)
+ 28/09 13:33 | M3.3 | Arequipa             | PRINCIPAL (su secuencia lleva 0 replicas)
+ 26/09 16:44 | M3.5 | Arequipa             | REPLICA del M5.4 zona de Cusco (a 139 km)
+ 26/09 14:30 | M3.5 | zona de Huancayo     | REPLICA del M4.2 zona de Huancayo (a 40 km)
+ 25/09 12:35 | M3.3 | Tacna                | REPLICA del M4.0 Tacna (a 44 km)
+ 24/09 23:26 | M4.4 | Lima                 | PRINCIPAL (su secuencia lleva 0 replicas)
+ 24/09 20:50 | M3.9 | Moyobamba            | PRINCIPAL (su secuencia lleva 0 replicas)
 
 Graficos: salida/graficos/mapa_vivo.png, 07_gutenberg_richter.png, 08_probabilidades.png, 09_probabilidades_regionales.png
 Nota tecnica: cerebro sin cambios desde la ultima consulta.

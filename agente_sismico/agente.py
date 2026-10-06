@@ -115,8 +115,9 @@ class AgenteSismico:
         self.memoria.modelos["random_forest"] = self.modelo
         self.memoria.metricas = metricas
         print(
-            f"[RAZONAMIENTO] Entrenado con {metricas['n_entrenamiento']} secuencias "
-            f"(pre-2016); prueba con {metricas['conteo']['n_prueba']} (2016-2026)"
+            f"[RAZONAMIENTO] Modelo de produccion reentrenado con "
+            f"{metricas['n_entrenamiento']} secuencias; evaluado walk-forward con "
+            f"{metricas['conteo']['n_prueba']} secuencias de prueba (2006-2026)"
         )
 
         print("[RAZONAMIENTO] Fase 3c: pronostico estadistico (Gutenberg-Richter)...")
@@ -188,6 +189,8 @@ class AgenteSismico:
     def retroalimentar(self) -> None:
         """Retroalimentacion: las metricas cierran el ciclo y quedan en memoria."""
         m = self.memoria.metricas
+        conteo = m.get("conteo", {})
+        magnitud = m.get("magnitud", {})
         lineas = [
             "RESUMEN DE DESEMPENO DEL AGENTE SISMICO",
             "=======================================",
@@ -195,18 +198,37 @@ class AgenteSismico:
             "",
             f"Secuencias Omori ajustadas : {len(self.memoria.ajustes_omori)}",
             "",
-            "Modelo ML - numero de replicas (prueba 2016-2026):",
-            f"  MAE  = {m['conteo']['mae']:.2f}",
-            f"  RMSE = {m['conteo']['rmse']:.2f}",
-            f"  R2   = {m['conteo']['r2']:.3f}",
-            "",
-            "Modelo ML - magnitud maxima de replica (prueba):",
-            f"  MAE  = {m['magnitud']['mae']:.2f}",
-            f"  RMSE = {m['magnitud']['rmse']:.2f}",
-            f"  R2   = {m['magnitud']['r2']:.3f}",
-            "",
-            "Importancia de variables (conteo):",
+            "Modelo ML - numero de replicas (validacion walk-forward 2006-2026):",
+            f"  MAE       = {conteo.get('mae', float('nan')):.2f}",
+            f"  MAE (log) = {conteo.get('mae_log', float('nan')):.2f}",
+            f"  RMSE      = {conteo.get('rmse', float('nan')):.2f}",
+            f"  R2        = {conteo.get('r2', float('nan')):.3f}",
         ]
+        if "baseline_mae" in conteo:
+            lineas.append(
+                f"  Baseline  = {conteo['baseline_mae']:.2f} (predecir el promedio; "
+                f"R2 = {conteo['baseline_r2']:.3f})"
+            )
+        lineas.extend(
+            [
+                "",
+                "Modelo ML - magnitud maxima de replica (validacion walk-forward 2006-2026):",
+                f"  MAE  = {magnitud.get('mae', float('nan')):.2f}",
+                f"  RMSE = {magnitud.get('rmse', float('nan')):.2f}",
+                f"  R2   = {magnitud.get('r2', float('nan')):.3f}",
+            ]
+        )
+        if "baseline_mae" in magnitud:
+            lineas.append(
+                f"  Baseline = {magnitud['baseline_mae']:.2f} "
+                f"(predecir el promedio; R2 = {magnitud['baseline_r2']:.3f})"
+            )
+        lineas.extend(
+            [
+                "",
+                "Importancia de variables (conteo):",
+            ]
+        )
         for nombre, valor in sorted(
             m["importancia_conteo"].items(), key=lambda kv: -kv[1]
         ):

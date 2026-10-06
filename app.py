@@ -266,10 +266,13 @@ def barra_lateral(cerebro: dict | None) -> None:
             metricas = cerebro.get("metricas", {})
             conteo = metricas.get("conteo", {})
             if conteo:
+                cortes = metricas.get("cortes", [])
+                ventana = f"{str(cortes[0]['corte'])[:4]}-2026" if cortes else "2006-2026"
                 st.write(
-                    f"Entrenado con {metricas.get('n_entrenamiento', '-')} secuencias "
-                    f"(pre-2016) y probado con {conteo.get('n_prueba', '-')} "
-                    "posteriores (2016-2026)."
+                    f"Modelo de produccion reentrenado con "
+                    f"{metricas.get('n_entrenamiento', '-')} secuencias y evaluado "
+                    f"walk-forward con {conteo.get('n_prueba', '-')} de prueba "
+                    f"({ventana})."
                 )
             delta_bath = cerebro.get("delta_bath_medio")
             delta_bath_texto = (
@@ -508,6 +511,12 @@ def tab_modelo(cerebro: dict | None) -> None:
             "Un R2 bajo en sismos refleja incertidumbre real del fenomeno.",
         )
         columnas[3].metric("Secuencias de prueba", conteo.get("n_prueba", "-"))
+        if "baseline_mae" in conteo:
+            st.caption(
+                f"Baseline (predecir siempre el promedio): MAE = "
+                f"{conteo['baseline_mae']:.2f}, R2 = {conteo['baseline_r2']:.3f}. "
+                "El modelo solo aporta valor si mejora al baseline."
+            )
 
     st.subheader("Random Forest: magnitud de la mayor replica")
     if magnitud:
@@ -522,9 +531,15 @@ def tab_modelo(cerebro: dict | None) -> None:
             help="1.0 seria prediccion perfecta; 0.0 es no superar al promedio.",
         )
         columnas[3].metric("Secuencias de prueba", magnitud.get("n_prueba", "-"))
+        if "baseline_mae" in magnitud:
+            st.caption(
+                f"Baseline (predecir siempre el promedio): MAE = "
+                f"{magnitud['baseline_mae']:.2f}, R2 = {magnitud['baseline_r2']:.3f}."
+            )
     st.caption(
-        "Validacion temporal honesta: se entrena con secuencias anteriores a 2016 y "
-        "se evalua con las posteriores, simulando el uso real del agente. "
+        "Validacion walk-forward honesta: en cada corte (2006, 2011, 2016) se entrena "
+        "solo con el pasado y se prueba con el tramo siguiente, sin solapamiento y sin "
+        "que el ajuste de zonas vea los datos de prueba. "
         "Leer R2: 1.0 = perfecto; 0.0 = no mejor que decir siempre el promedio."
     )
 

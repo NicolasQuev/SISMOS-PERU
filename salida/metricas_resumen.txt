@@ -1,41 +1,45 @@
 RESUMEN DE DESEMPENO DEL AGENTE SISMICO
 =======================================
+Catalogo instrumental en memoria: 25663 eventos (1960-01-13 a 2026-08-29)
 Catalogo historico en memoria: 180 eventos
-Eventos etiquetados: 8629 principales, 17116 replicas
-Secuencias con al menos una replica: 3240
+Eventos etiquetados: 8596 principales, 17067 replicas
+Secuencias con al menos una replica: 3232
 Ley de Bath observada: delta M medio = 0.38
 Pronostico regional: 17 zonas con datos suficientes
 
 Secuencias Omori ajustadas : 50
 
-Modelo ML - numero de replicas (prueba 2016-2026):
-  MAE  = 1.30
-  RMSE = 4.10
-  R2   = 0.540
+Modelo ML - numero de replicas (validacion walk-forward 2006-2026):
+  MAE       = 1.52
+  MAE (log) = 0.33
+  RMSE      = 5.48
+  R2        = 0.519
+  Baseline  = 2.33 (predecir el promedio; R2 = -0.035)
 
-Modelo ML - magnitud maxima de replica (prueba):
-  MAE  = 0.29
-  RMSE = 0.39
-  R2   = 0.491
+Modelo ML - magnitud maxima de replica (validacion walk-forward 2006-2026):
+  MAE  = 0.22
+  RMSE = 0.31
+  R2   = 0.591
+  Baseline = 0.42 (predecir el promedio; R2 = -0.290)
 
 Importancia de variables (conteo):
-  magnitud               0.466
-  actividad_previa_30d   0.167
+  magnitud               0.474
+  actividad_previa_30d   0.166
   profundidad_km         0.077
-  latitud                0.072
-  longitud               0.071
+  latitud                0.070
+  longitud               0.069
   hora_cos               0.038
   hora_sin               0.036
-  mes_cos                0.028
-  mes_sin                0.028
-  zona                   0.015
+  mes_cos                0.029
+  mes_sin                0.027
+  zona                   0.014
 
 PRONOSTICO ESTADISTICO DE SISMICIDAD (todo el Peru):
 En el Peru ocurre un sismo de magnitud 5 o mas, en promedio, cada ~10 dias.
 Probabilidad de que ocurra al menos uno en los proximos dias:
 
                            7 dias   30 dias  90 dias
-Al menos un M>=4.5            47%      93%     100%
+Al menos un M>=4.5            47%      94%     100%
 Al menos un M>=5.0            49%      95%     100%
 Al menos un M>=5.5            21%      63%      95%
 Al menos un M>=6.0             8%      29%      64%
@@ -50,14 +54,14 @@ y cada cuanto suele ocurrir un terremoto muy grande (megasismo) en cada zona.
 
 Region                  M>=5.0 (30d)        M>=6.0 (30d)  Megasismo (desde 1471)         Ultimo megasismo
 Pucallpa                         33%                  5%  cada ~11 anos (n=5, M>=7.0)    hace 8 anos (2019)
-Moyobamba                        26%                  4%  cada ~29 anos (n=4, M>=7.5)    hace 5 anos (2021)
+Moyobamba                        26%                  4%  cada ~29 anos (n=4, M>=7.5)    hace 4 anos (2021)
 Piura                            24%                  2%  cada ~20 anos (n=2, M>=7.5)    hace 72 anos (1953)
 Tacna                            23%                  2%  cada ~29 anos (n=11, M>=7.5)   hace 157 anos (1869)
 Camaná                           19%                  3%  cada ~30 anos (n=15, M>=7.5)   hace 24 anos (2001)
 Ica                              17%                  2%  cada ~107 anos (n=3, M>=7.5)   hace 19 anos (2007)
 Marcona                          17%                  3%  cada ~44 anos (n=4, M>=7.5)    hace 30 anos (1996)
 Huancayo                         17%                  1%  cada ~52 anos (n=6, M>=7.5)    hace 129 anos (1897)
-Lima                             16%                  1%  cada ~30 anos (n=14, M>=7.5)   hace 51 anos (1974)
+Lima                             17%                  1%  cada ~30 anos (n=14, M>=7.5)   hace 51 anos (1974)
 Chimbote                         16%                  2%  cada ~75 anos (n=5, M>=7.5)    hace 30 anos (1996)
 Trujillo                         11%                  0%  cada ~19 anos (n=2, M>=7.5)    hace 367 anos (1658)
 Cusco                            11%                  3%  cada ~18 anos (n=3, M>=7.5)    hace 11 anos (2015)

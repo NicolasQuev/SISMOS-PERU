@@ -59,6 +59,49 @@ FEATURES = [
     "actividad_previa_30d",
 ]
 
+# Cortes de la validacion walk-forward: cada corte entrena con el pasado y
+# prueba con el tramo siguiente (2006-2011, 2011-2016, 2016-hoy). Se usan los
+# mismos cortes que el backtest del pronostico para que el proyecto hable un
+# solo idioma.
+CORTES_EVALUACION = ("2006-01-01", "2011-01-01", "2016-01-01")
+
+# Minimos de datos para que entrenar/evaluar tenga sentido; por debajo de esto
+# las metricas serian ruido (sobre todo en el modelo de magnitud, que solo usa
+# secuencias que tuvieron al menos una replica).
+MIN_ENTRENAMIENTO = 50
+MIN_ENTRENAMIENTO_MAGNITUD = 20
+
+
+def _metricas_regresion(
+    real: list, pred: list, base: list | None = None, log_escala: bool = False
+) -> dict:
+    """Metricas de una regresion a partir de las predicciones de todos los tramos.
+
+    'base' es la prediccion del baseline (siempre el promedio del entrenamiento):
+    el modelo solo se puede considerar util si le gana. 'log_escala' agrega el
+    error sobre log1p, que es la escala en la que el modelo realmente aprende
+    para el conteo de replicas (evita que una secuencia gigante domine la metrica).
+    """
+    real = np.concatenate(real) if real else np.array([])
+    pred = np.concatenate(pred) if pred else np.array([])
+    if len(real) == 0:
+        return {}
+    resultado = {
+        "mae": float(mean_absolute_error(real, pred)),
+        "rmse": float(root_mean_squared_error(real, pred)),
+        "r2": float(r2_score(real, pred)),
+        "n_prueba": int(len(real)),
+    }
+    if log_escala:
+        resultado["mae_log"] = float(
+            mean_absolute_error(np.log1p(real), np.log1p(pred))
+        )
+    if base:
+        base = np.concatenate(base)
+        resultado["baseline_mae"] = float(mean_absolute_error(real, base))
+        resultado["baseline_r2"] = float(r2_score(real, base))
+    return resultado
+
 
 def ventana_gardner_knopoff(magnitud: float) -> tuple[float, float]:
     """Radio (km) y ventana temporal (dias) asociados a un sismo de magnitud dada."""
@@ -240,12 +283,24 @@ class ModeloPredictor:
 
     Entrena dos Random Forest sobre las secuencias detectadas por el declustering:
     uno para el numero de replicas y otro para la magnitud de la mayor replica.
-    La validacion es temporal: se entrena con el pasado y se evalua con eventos
-    posteriores a la fecha de corte, simulando el uso real del agente.
+
+    La validacion es temporal y walk-forward: para cada corte se entrena SOLO con
+    las secuencias anteriores y se prueba con el tramo siguiente, de modo que las
+    metricas salgan de datos que el modelo nunca vio. El mismo conjunto de zonas
+    (KMeans) se ajusta unicamente con el entrenamiento de cada corte, sin fuga.
+
+    Al terminar la evaluacion, el modelo que queda para uso en produccion se
+    reentrena con TODO el catalogo, para no desperdiciar los sismos recientes.
     """
 
-    def __init__(self, fecha_corte: str = "2016-01-01", semilla: int = 42):
+    def __init__(
+        self,
+        fecha_corte: str = "2016-01-01",
+        semilla: int = 42,
+        cortes=CORTES_EVALUACION,
+    ):
         self.fecha_corte = pd.Timestamp(fecha_corte)
+        self.cortes = tuple(cortes)
         self.semilla = semilla
         self.kmeans = None
         self.rf_conteo = None
@@ -284,9 +339,8 @@ class ModeloPredictor:
             )
         return actividad
 
-    def _caracteristicas(
-        self, eventos: pd.DataFrame, ajustar_zona: bool = False
-    ) -> pd.DataFrame:
+    def _caracteristicas_base(self, eventos: pd.DataFrame) -> pd.DataFrame:
+        """Variables que NO dependen del ajuste de zonas (se calculan una sola vez)."""
         x = pd.DataFrame(index=eventos.index)
         x["magnitud"] = eventos["magnitud"].to_numpy()
         x["profundidad_km"] = eventos["profundidad_km"].to_numpy()
@@ -298,70 +352,169 @@ class ModeloPredictor:
         x["hora_cos"] = np.cos(2 * np.pi * horas / 24)
         x["mes_sin"] = np.sin(2 * np.pi * meses / 12)
         x["mes_cos"] = np.cos(2 * np.pi * meses / 12)
-        coordenadas = eventos[["latitud", "longitud"]].to_numpy()
-        if ajustar_zona:
-            self.kmeans = KMeans(n_clusters=8, random_state=self.semilla, n_init=10)
-            self.kmeans.fit(coordenadas)
-        x["zona"] = self.kmeans.predict(coordenadas)
         x["actividad_previa_30d"] = self._contar_actividad_previa(eventos)
+        return x
+
+    def _ajustar_kmeans(self, eventos: pd.DataFrame) -> None:
+        """Ajusta las zonas (KMeans) SOLO con los eventos que se le entregan.
+
+        En la evaluacion se le pasan unicamente las secuencias de entrenamiento de
+        cada corte: nunca ve las de prueba. Evita la fuga clasica de datos.
+        """
+        coordenadas = eventos[["latitud", "longitud"]].to_numpy()
+        n = len(coordenadas)
+        if n == 0:
+            raise ValueError("No hay eventos para ajustar las zonas")
+        self.kmeans = KMeans(
+            n_clusters=min(8, n), random_state=self.semilla, n_init=10
+        )
+        self.kmeans.fit(coordenadas)
+
+    def _agregar_zona(
+        self, base: pd.DataFrame, eventos: pd.DataFrame
+    ) -> pd.DataFrame:
+        """Completa las variables con la zona asignada por el KMeans ya ajustado."""
+        if self.kmeans is None:
+            raise RuntimeError("KMeans sin ajustar: llama antes a _ajustar_kmeans")
+        x = base.copy()
+        coordenadas = eventos[["latitud", "longitud"]].to_numpy()
+        x["zona"] = self.kmeans.predict(coordenadas)
         return x[FEATURES]
 
-    def entrenar(self, secuencias: pd.DataFrame, catalogo: pd.DataFrame) -> dict:
-        """Entrena los dos Random Forest y evalua con split temporal."""
-        self._preparar_entorno_espacial(catalogo)
-        x = self._caracteristicas(secuencias, ajustar_zona=True)
-        entrenamiento = secuencias["datetime_utc"] < self.fecha_corte
-        prueba = ~entrenamiento
+    def _caracteristicas(self, eventos: pd.DataFrame) -> pd.DataFrame:
+        """Variables completas de un evento para predecir, con el KMeans de produccion."""
+        base = self._caracteristicas_base(eventos)
+        return self._agregar_zona(base, eventos)
 
-        y_conteo = np.log1p(secuencias["n_replicas"].to_numpy())
+    def entrenar(self, secuencias: pd.DataFrame, catalogo: pd.DataFrame) -> dict:
+        """Evalua por walk-forward temporal y reentrena el modelo de produccion.
+
+        Para cada corte de ``self.cortes`` entrena con las secuencias anteriores y
+        prueba con el tramo siguiente (2006-2011, 2011-2016, 2016-hoy), sin que los
+        tramos de prueba se solapen. Las metricas salen de juntar todos los tramos.
+
+        Al terminar, reentrena los Random Forest que quedan para producir alertas
+        con el catalogo completo, de modo que el agente en vivo use tambien los
+        sismos mas recientes.
+        """
+        self._preparar_entorno_espacial(catalogo)
+        secuencias = secuencias.reset_index(drop=True)
+        base = self._caracteristicas_base(secuencias)
+        fechas = secuencias["datetime_utc"]
+        n_replicas = secuencias["n_replicas"].to_numpy(dtype=float)
+        mag_max = secuencias["magnitud_max_replica"].to_numpy(dtype=float)
+        con_replica = ~np.isnan(mag_max)
+        log_replicas = np.log1p(n_replicas)
+
+        real_conteo, pred_conteo, base_conteo = [], [], []
+        real_magnitud, pred_magnitud, base_magnitud = [], [], []
+        detalle_cortes = []
+
+        for indice, corte_texto in enumerate(self.cortes):
+            corte = pd.Timestamp(corte_texto)
+            fin = (
+                pd.Timestamp(self.cortes[indice + 1])
+                if indice + 1 < len(self.cortes)
+                else None
+            )
+            entrenamiento = (fechas < corte).to_numpy()
+            if fin is None:
+                prueba = (fechas >= corte).to_numpy()
+            else:
+                prueba = ((fechas >= corte) & (fechas < fin)).to_numpy()
+            if entrenamiento.sum() < MIN_ENTRENAMIENTO or prueba.sum() == 0:
+                continue
+
+            # El KMeans de zonas ve SOLO el entrenamiento de este corte.
+            self._ajustar_kmeans(secuencias[entrenamiento])
+            x = self._agregar_zona(base, secuencias).to_numpy()
+
+            rf_conteo = RandomForestRegressor(
+                n_estimators=300, random_state=self.semilla, n_jobs=-1
+            )
+            rf_conteo.fit(x[entrenamiento], log_replicas[entrenamiento])
+            pred_conteo.append(np.expm1(rf_conteo.predict(x[prueba])))
+            real_conteo.append(n_replicas[prueba])
+            base_conteo.append(
+                np.full(
+                    int(prueba.sum()),
+                    float(np.expm1(log_replicas[entrenamiento].mean())),
+                )
+            )
+
+            entrena_mag = entrenamiento & con_replica
+            prueba_mag = prueba & con_replica
+            if (
+                entrena_mag.sum() >= MIN_ENTRENAMIENTO_MAGNITUD
+                and prueba_mag.sum() > 0
+            ):
+                rf_magnitud = RandomForestRegressor(
+                    n_estimators=300, random_state=self.semilla, n_jobs=-1
+                )
+                rf_magnitud.fit(x[entrena_mag], mag_max[entrena_mag])
+                pred_magnitud.append(rf_magnitud.predict(x[prueba_mag]))
+                real_magnitud.append(mag_max[prueba_mag])
+                base_magnitud.append(
+                    np.full(int(prueba_mag.sum()), float(mag_max[entrena_mag].mean()))
+                )
+
+            detalle_cortes.append(
+                {
+                    "corte": corte_texto,
+                    "fin": fin.isoformat() if fin is not None else None,
+                    "n_entrenamiento": int(entrenamiento.sum()),
+                    "n_prueba": int(prueba.sum()),
+                }
+            )
+
+        self.metricas["conteo"] = _metricas_regresion(
+            real_conteo, pred_conteo, base_conteo, log_escala=True
+        )
+        self.metricas["magnitud"] = _metricas_regresion(
+            real_magnitud, pred_magnitud, base_magnitud
+        )
+        self.metricas["cortes"] = detalle_cortes
+        if real_conteo:
+            self.evaluacion["conteo"] = (
+                np.concatenate(real_conteo),
+                np.concatenate(pred_conteo),
+            )
+        if real_magnitud:
+            self.evaluacion["magnitud"] = (
+                np.concatenate(real_magnitud),
+                np.concatenate(pred_magnitud),
+            )
+
+        # Modelo de produccion: reentrenado con TODO el catalogo.
+        self._ajustar_kmeans(secuencias)
+        x_final = self._agregar_zona(base, secuencias).to_numpy()
         self.rf_conteo = RandomForestRegressor(
             n_estimators=300, random_state=self.semilla, n_jobs=-1
         )
-        self.rf_conteo.fit(x[entrenamiento], y_conteo[entrenamiento])
-        pred_conteo = np.expm1(self.rf_conteo.predict(x[prueba]))
-        real_conteo = secuencias["n_replicas"].to_numpy()[prueba]
-        self.metricas["conteo"] = {
-            "mae": float(mean_absolute_error(real_conteo, pred_conteo)),
-            "rmse": float(root_mean_squared_error(real_conteo, pred_conteo)),
-            "r2": float(r2_score(real_conteo, pred_conteo)),
-            "n_prueba": int(prueba.sum()),
-        }
-        self.evaluacion["conteo"] = (real_conteo, pred_conteo)
-
-        con_replicas = secuencias["magnitud_max_replica"].notna()
-        y_magnitud = secuencias.loc[con_replicas, "magnitud_max_replica"].to_numpy()
-        x_magnitud = x[con_replicas]
-        entrenamiento_mag = secuencias.loc[con_replicas, "datetime_utc"] < self.fecha_corte
-        prueba_mag = ~entrenamiento_mag
-        self.rf_magnitud = RandomForestRegressor(
-            n_estimators=300, random_state=self.semilla, n_jobs=-1
-        )
-        self.rf_magnitud.fit(x_magnitud[entrenamiento_mag], y_magnitud[entrenamiento_mag])
-        pred_magnitud = self.rf_magnitud.predict(x_magnitud[prueba_mag])
-        real_magnitud = y_magnitud[prueba_mag]
-        self.metricas["magnitud"] = {
-            "mae": float(mean_absolute_error(real_magnitud, pred_magnitud)),
-            "rmse": float(root_mean_squared_error(real_magnitud, pred_magnitud)),
-            "r2": float(r2_score(real_magnitud, pred_magnitud)),
-            "n_prueba": int(prueba_mag.sum()),
-        }
-        self.evaluacion["magnitud"] = (real_magnitud, pred_magnitud)
+        self.rf_conteo.fit(x_final, log_replicas)
+        self.rf_magnitud = None
+        if con_replica.sum() > 0:
+            self.rf_magnitud = RandomForestRegressor(
+                n_estimators=300, random_state=self.semilla, n_jobs=-1
+            )
+            self.rf_magnitud.fit(x_final[con_replica], mag_max[con_replica])
 
         self.metricas["importancia_conteo"] = dict(
             zip(FEATURES, self.rf_conteo.feature_importances_.round(4))
         )
-        self.metricas["importancia_magnitud"] = dict(
-            zip(FEATURES, self.rf_magnitud.feature_importances_.round(4))
-        )
+        if self.rf_magnitud is not None:
+            self.metricas["importancia_magnitud"] = dict(
+                zip(FEATURES, self.rf_magnitud.feature_importances_.round(4))
+            )
 
-        entrenadas = secuencias[entrenamiento].copy()
+        entrenadas = secuencias.copy()
         entrenadas["bin_magnitud"] = (entrenadas["magnitud"] * 2).round(0) / 2
         tabla = entrenadas.groupby("bin_magnitud")["n_replicas"].apply(
             lambda n: float((n > 0).mean())
         )
         self.prob_replica_por_magnitud = tabla.to_dict()
 
-        self.metricas["n_entrenamiento"] = int(entrenamiento.sum())
+        self.metricas["n_entrenamiento"] = int(len(secuencias))
         return self.metricas
 
     def predecir(self, evento: dict) -> dict:
@@ -375,7 +528,7 @@ class ModeloPredictor:
                 "magnitud": [evento["magnitud"]],
             }
         )
-        x = self._caracteristicas(fila, ajustar_zona=False)
+        x = self._caracteristicas(fila).to_numpy()
         n_esperado = float(np.expm1(self.rf_conteo.predict(x)[0]))
         n_esperado = max(n_esperado, 0.0)
         m_max_esperada = None
