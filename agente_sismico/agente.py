@@ -23,6 +23,7 @@ import joblib
 import pandas as pd
 
 from . import accion
+from . import historial
 from . import pronostico
 from . import regiones
 from .memoria import MemoriaSismica
@@ -55,6 +56,7 @@ class AgenteSismico:
         self.memoria = MemoriaSismica()
         self.modelo = ModeloPredictor()
         self.ruta_cerebro = os.path.join(carpeta_salida, "modelos", "cerebro.joblib")
+        self._reentrenado = False
 
     def iniciar(self) -> None:
         """Pone al agente listo: carga su cerebro guardado o aprende desde cero."""
@@ -81,6 +83,7 @@ class AgenteSismico:
         aprende directamente de el; si no, etiqueta el catalogo offline con el
         declustering. Al terminar persiste el cerebro en disco.
         """
+        self._reentrenado = True
         if catalogo_etiquetado is None:
             print("[RAZONAMIENTO] Fase 2: declustering Gardner-Knopoff (puede tardar)...")
             catalogo_etiquetado = declustering_gardner_knopoff(self.memoria.catalogo)
@@ -223,6 +226,38 @@ class AgenteSismico:
                 f"  Baseline = {magnitud['baseline_mae']:.2f} "
                 f"(predecir el promedio; R2 = {magnitud['baseline_r2']:.3f})"
             )
+
+        holdout = m.get("holdout_80_20")
+        if holdout:
+            h_conteo = holdout.get("conteo", {})
+            h_mag = holdout.get("magnitud", {})
+            lineas.extend(
+                [
+                    "",
+                    f"ESTANDAR 80% TRAIN / 20% TEST CRONOLOGICO (Corte: {holdout.get('fecha_corte')}):",
+                    f"  Secuencias Train (1960-{holdout.get('fecha_corte', '')[:4]}): {holdout.get('n_entrenamiento')} "
+                    f"({holdout.get('n_entrenamiento_completas')} completadas)",
+                    f"  Secuencias Test  (Holdout final): {holdout.get('n_prueba')}",
+                    f"  Conteo Replicas : MAE = {h_conteo.get('mae', float('nan')):.2f} | R2 = {h_conteo.get('r2', float('nan')):.3f} "
+                    f"(Baseline MAE = {h_conteo.get('baseline_mae', float('nan')):.2f})",
+                    f"  Magnitud Maxima : MAE = {h_mag.get('mae', float('nan')):.2f} | R2 = {h_mag.get('r2', float('nan')):.3f} "
+                    f"(Baseline MAE = {h_mag.get('baseline_mae', float('nan')):.2f})",
+                ]
+            )
+
+        censura = m.get("censura")
+        if censura:
+            lineas.extend(
+                [
+                    "",
+                    "CONTROL DE CENSURA SISMOLOGICA:",
+                    f"  Total secuencias en catalogo : {censura.get('total_secuencias')}",
+                    f"  Secuencias cerradas/completas: {censura.get('completas')} (entrenamiento valido)",
+                    f"  Censuradas a la derecha      : {censura.get('censuradas_derecha')} "
+                    "(con ventana Gardner-Knopoff en curso, excluidas para evitar subestimacion)",
+                ]
+            )
+
         lineas.extend(
             [
                 "",
@@ -233,6 +268,25 @@ class AgenteSismico:
             m["importancia_conteo"].items(), key=lambda kv: -kv[1]
         ):
             lineas.append(f"  {nombre:22s} {valor:.3f}")
+
+        entrada = historial.construir_entrada(
+            m,
+            self.memoria.catalogo_etiquetado,
+            self.memoria.delta_bath_medio,
+            self._reentrenado,
+            pronostico=self.memoria.pronostico,
+            regional=self.memoria.pronostico_regional,
+        )
+        anterior = historial.registrar(
+            os.path.join(self.carpeta_salida, "historial_metricas.json"), entrada
+        )
+        lineas.append("")
+        lineas.extend(historial.lineas_diff(anterior, entrada))
+        diff_pronostico = historial.lineas_diff_pronostico(anterior, entrada)
+        if diff_pronostico:
+            lineas.append("")
+            lineas.extend(diff_pronostico)
+
         lineas.append("")
         lineas.append("PRONOSTICO ESTADISTICO DE SISMICIDAD (todo el Peru):")
         lineas.extend(accion.tabla_pronostico(self.memoria.pronostico))

@@ -1,9 +1,8 @@
 RESUMEN DE DESEMPENO DEL AGENTE SISMICO
 =======================================
-Catalogo instrumental en memoria: 25663 eventos (1960-01-13 a 2026-08-29)
 Catalogo historico en memoria: 180 eventos
-Eventos etiquetados: 8596 principales, 17067 replicas
-Secuencias con al menos una replica: 3232
+Eventos etiquetados: 8646 principales, 17161 replicas
+Secuencias con al menos una replica: 3245
 Ley de Bath observada: delta M medio = 0.38
 Pronostico regional: 17 zonas con datos suficientes
 
@@ -12,34 +11,78 @@ Secuencias Omori ajustadas : 50
 Modelo ML - numero de replicas (validacion walk-forward 2006-2026):
   MAE       = 1.52
   MAE (log) = 0.33
-  RMSE      = 5.48
-  R2        = 0.519
+  RMSE      = 5.43
+  R2        = 0.526
   Baseline  = 2.33 (predecir el promedio; R2 = -0.035)
 
 Modelo ML - magnitud maxima de replica (validacion walk-forward 2006-2026):
   MAE  = 0.22
   RMSE = 0.31
-  R2   = 0.591
-  Baseline = 0.42 (predecir el promedio; R2 = -0.290)
+  R2   = 0.600
+  Baseline = 0.42 (predecir el promedio; R2 = -0.295)
+
+ESTANDAR 80% TRAIN / 20% TEST CRONOLOGICO (Corte: 2020-04-26):
+  Secuencias Train (1960-2020): 6916 (6873 completadas)
+  Secuencias Test  (Holdout final): 1730
+  Conteo Replicas : MAE = 1.28 | R2 = 0.476 (Baseline MAE = 1.86)
+  Magnitud Maxima : MAE = 0.29 | R2 = 0.510 (Baseline MAE = 0.69)
+
+CONTROL DE CENSURA SISMOLOGICA:
+  Total secuencias en catalogo : 8646
+  Secuencias cerradas/completas: 8626 (entrenamiento valido)
+  Censuradas a la derecha      : 20 (con ventana Gardner-Knopoff en curso, excluidas para evitar subestimacion)
 
 Importancia de variables (conteo):
-  magnitud               0.474
+  magnitud               0.473
   actividad_previa_30d   0.166
   profundidad_km         0.077
   latitud                0.070
   longitud               0.069
   hora_cos               0.038
   hora_sin               0.036
-  mes_cos                0.029
+  mes_cos                0.028
   mes_sin                0.027
-  zona                   0.014
+  zona                   0.015
+
+CAMBIOS RESPECTO A LA CORRIDA ANTERIOR (2026-10-26 07:06)
+----------------------------------------------
+  Reentrenado             : no (cerebro reutilizado)
+  Eventos catalogo        : 25807 (sin cambios)
+  Principales             : 8646 (sin cambios)
+  Replicas                : 17161 (sin cambios)
+  Secuencias entren.      : 8646 (sin cambios)
+  Secuencias prueba       : 4482 (sin cambios)
+  Conteo MAE              : 1.522 (sin cambios)
+  Conteo MAE (log)        : 0.330 (sin cambios)
+  Conteo RMSE             : 5.430 (sin cambios)
+  Conteo R2               : 0.526 (sin cambios)
+  Conteo Baseline MAE     : 2.325 (sin cambios)
+  Magnitud MAE            : 0.220 (sin cambios)
+  Magnitud RMSE           : 0.307 (sin cambios)
+  Magnitud R2             : 0.600 (sin cambios)
+  Magnitud Baseline MAE   : 0.425 (sin cambios)
+  (nada cambio respecto a la corrida anterior)
+
+CAMBIOS EN EL PRONOSTICO (30 dias; los pp son puntos porcentuales)
+----------------------------------------------
+  Nacional M>=4.5 :  93.31% (+0.000 pp)
+  Nacional M>=5.0 :  94.55% (+0.000 pp)
+  Nacional M>=5.5 :  63.25% (+0.000 pp)
+  Nacional M>=6.0 :  29.14% (+0.000 pp)
+  Nacional M>=7.0 :   4.00% (+0.000 pp)
+
+  Pucallpa     M>=5.0:  33.07% (+0.000 pp)
+  Moyobamba    M>=5.0:  26.43% (+0.000 pp)
+  Piura        M>=5.0:  24.33% (+0.000 pp)
+  Tacna        M>=5.0:  23.06% (+0.000 pp)
+  Camaná       M>=5.0:  18.83% (+0.000 pp)
 
 PRONOSTICO ESTADISTICO DE SISMICIDAD (todo el Peru):
 En el Peru ocurre un sismo de magnitud 5 o mas, en promedio, cada ~10 dias.
 Probabilidad de que ocurra al menos uno en los proximos dias:
 
                            7 dias   30 dias  90 dias
-Al menos un M>=4.5            47%      94%     100%
+Al menos un M>=4.5            47%      93%     100%
 Al menos un M>=5.0            49%      95%     100%
 Al menos un M>=5.5            21%      63%      95%
 Al menos un M>=6.0             8%      29%      64%
@@ -54,14 +97,14 @@ y cada cuanto suele ocurrir un terremoto muy grande (megasismo) en cada zona.
 
 Region                  M>=5.0 (30d)        M>=6.0 (30d)  Megasismo (desde 1471)         Ultimo megasismo
 Pucallpa                         33%                  5%  cada ~11 anos (n=5, M>=7.0)    hace 8 anos (2019)
-Moyobamba                        26%                  4%  cada ~29 anos (n=4, M>=7.5)    hace 4 anos (2021)
+Moyobamba                        26%                  4%  cada ~29 anos (n=4, M>=7.5)    hace 5 anos (2021)
 Piura                            24%                  2%  cada ~20 anos (n=2, M>=7.5)    hace 72 anos (1953)
 Tacna                            23%                  2%  cada ~29 anos (n=11, M>=7.5)   hace 157 anos (1869)
-Camaná                           19%                  3%  cada ~30 anos (n=15, M>=7.5)   hace 24 anos (2001)
+Camaná                           19%                  3%  cada ~30 anos (n=15, M>=7.5)   hace 25 anos (2001)
 Ica                              17%                  2%  cada ~107 anos (n=3, M>=7.5)   hace 19 anos (2007)
 Marcona                          17%                  3%  cada ~44 anos (n=4, M>=7.5)    hace 30 anos (1996)
 Huancayo                         17%                  1%  cada ~52 anos (n=6, M>=7.5)    hace 129 anos (1897)
-Lima                             17%                  1%  cada ~30 anos (n=14, M>=7.5)   hace 51 anos (1974)
+Lima                             16%                  1%  cada ~30 anos (n=14, M>=7.5)   hace 51 anos (1974)
 Chimbote                         16%                  2%  cada ~75 anos (n=5, M>=7.5)    hace 30 anos (1996)
 Trujillo                         11%                  0%  cada ~19 anos (n=2, M>=7.5)    hace 367 anos (1658)
 Cusco                            11%                  3%  cada ~18 anos (n=3, M>=7.5)    hace 11 anos (2015)

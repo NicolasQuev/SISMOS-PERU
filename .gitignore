@@ -4,3 +4,6 @@
 # Bytecode compilado
 __pycache__/
 *.py[cod]
+
+# Cache columnar de datos
+*.parquet

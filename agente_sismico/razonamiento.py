@@ -130,10 +130,9 @@ def distancia_haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> f
 def declustering_gardner_knopoff(catalogo: pd.DataFrame) -> pd.DataFrame:
     """Etiqueta cada evento como 'principal' o 'replica'.
 
-    Recorre el catalogo en orden cronologico. El primer evento que aun no fue
-    asignado a una secuencia se considera sismo principal y abre una ventana
-    espacio-temporal (radio y duracion segun su magnitud). Todo evento posterior
-    dentro de esa ventana y de menor magnitud se etiqueta como replica.
+    Recorre el catalogo en orden cronologico con ventanas espacio-temporales
+    segun Gardner-Knopoff. Optimizacion O(N log N) con busqueda binaria en tiempo
+    y pre-filtro de caja delimitadora espacial antes del calculo Haversine.
     """
     sub = catalogo.reset_index(drop=True).copy()
     tiempos = sub["datetime_utc"].to_numpy()
@@ -147,19 +146,32 @@ def declustering_gardner_knopoff(catalogo: pd.DataFrame) -> pd.DataFrame:
     for i in range(n):
         if roles[i] == "replica":
             continue
-        radio_km, ventana_dias = ventana_gardner_knopoff(magnitudes[i])
-        j = i + 1
-        while j < n:
-            delta_dias = (tiempos[j] - tiempos[i]) / np.timedelta64(1, "D")
-            if delta_dias > ventana_dias:
-                break
-            distancia = distancia_haversine(
-                latitudes[i], longitudes[i], latitudes[j], longitudes[j]
-            )
-            if distancia <= radio_km and magnitudes[j] < magnitudes[i]:
+        mag_i = magnitudes[i]
+        radio_km, ventana_dias = ventana_gardner_knopoff(mag_i)
+
+        # Busqueda binaria del limite temporal
+        tiempo_limite = tiempos[i] + np.timedelta64(int(ventana_dias * 86400), "s")
+        j_max = int(np.searchsorted(tiempos, tiempo_limite, side="right"))
+        if j_max <= i + 1:
+            continue
+
+        lat_i = latitudes[i]
+        lon_i = longitudes[i]
+        dlat_max = radio_km / 110.5
+        cos_lat = math.cos(math.radians(lat_i))
+        dlon_max = radio_km / (111.3 * max(abs(cos_lat), 0.1))
+
+        for j in range(i + 1, j_max):
+            if magnitudes[j] >= mag_i:
+                continue
+            if abs(latitudes[j] - lat_i) > dlat_max:
+                continue
+            if abs(longitudes[j] - lon_i) > dlon_max:
+                continue
+            distancia = distancia_haversine(lat_i, lon_i, latitudes[j], longitudes[j])
+            if distancia <= radio_km:
                 roles[j] = "replica"
                 principal_idx[j] = i
-            j += 1
 
     sub["rol"] = roles
     sub["principal_idx"] = principal_idx
@@ -167,7 +179,13 @@ def declustering_gardner_knopoff(catalogo: pd.DataFrame) -> pd.DataFrame:
 
 
 def construir_secuencias(catalogo_etiquetado: pd.DataFrame) -> pd.DataFrame:
-    """Resume cada secuencia: un sismo principal con el conteo y la mayor replica."""
+    """Resume cada secuencia: un sismo principal con el conteo y la mayor replica.
+
+    Incluye metadatos de censura:
+    - ventana_gk_dias: duracion teorica de la ventana de replicas.
+    - censurada_derecha: True si la ventana de replicas aun estaba abierta al terminar el catalogo.
+    - n_replicas_m4: conteo de replicas con M >= 4.0 (homogeneo ante censura instrumental historica).
+    """
     sub = catalogo_etiquetado.reset_index(drop=True)
     replicas = sub[sub["rol"] == "replica"]
     estadisticas = replicas.groupby("principal_idx").agg(
@@ -175,15 +193,32 @@ def construir_secuencias(catalogo_etiquetado: pd.DataFrame) -> pd.DataFrame:
         magnitud_max_replica=("magnitud", "max"),
         t_ultima_replica=("datetime_utc", "max"),
     )
+    replicas_m4 = replicas[replicas["magnitud"] >= 4.0]
+    stats_m4 = replicas_m4.groupby("principal_idx").agg(
+        n_replicas_m4=("magnitud", "size"),
+    )
     principales = sub[sub["rol"] == "principal"].copy()
     principales = principales.join(estadisticas, how="left")
+    principales = principales.join(stats_m4, how="left")
     principales["principal_idx"] = principales.index
     principales["n_replicas"] = principales["n_replicas"].fillna(0).astype(int)
+    principales["n_replicas_m4"] = principales["n_replicas_m4"].fillna(0).astype(int)
     principales["delta_bath"] = principales["magnitud"] - principales["magnitud_max_replica"]
     duracion = (
         principales["t_ultima_replica"] - principales["datetime_utc"]
     ).dt.total_seconds() / 86400.0
     principales["duracion_dias"] = duracion.fillna(0.0)
+
+    radios_y_ventanas = [ventana_gardner_knopoff(m) for m in principales["magnitud"]]
+    principales["radio_gk_km"] = [rv[0] for rv in radios_y_ventanas]
+    principales["ventana_gk_dias"] = [rv[1] for rv in radios_y_ventanas]
+
+    fecha_max_catalogo = sub["datetime_utc"].max()
+    fecha_fin_ventana = principales["datetime_utc"] + pd.to_timedelta(
+        principales["ventana_gk_dias"], unit="D"
+    )
+    principales["censurada_derecha"] = (fecha_fin_ventana > fecha_max_catalogo).astype(bool)
+
     columnas = [
         "principal_idx",
         "datetime_utc",
@@ -192,9 +227,13 @@ def construir_secuencias(catalogo_etiquetado: pd.DataFrame) -> pd.DataFrame:
         "profundidad_km",
         "magnitud",
         "n_replicas",
+        "n_replicas_m4",
         "magnitud_max_replica",
         "delta_bath",
         "duracion_dias",
+        "radio_gk_km",
+        "ventana_gk_dias",
+        "censurada_derecha",
     ]
     return principales[columnas].reset_index(drop=True)
 
@@ -425,6 +464,18 @@ class ModeloPredictor:
             if entrenamiento.sum() < MIN_ENTRENAMIENTO or prueba.sum() == 0:
                 continue
 
+            # Censura a la derecha: excluir del entrenamiento secuencias cuya ventana
+            # Gardner-Knopoff todavia no se habia cerrado a la fecha de corte.
+            if "ventana_gk_dias" in secuencias.columns:
+                censurada_corte = (
+                    fechas + pd.to_timedelta(secuencias["ventana_gk_dias"], unit="D") > corte
+                ).to_numpy()
+                entrena_conteo = entrenamiento & (~censurada_corte)
+                if entrena_conteo.sum() < MIN_ENTRENAMIENTO:
+                    entrena_conteo = entrenamiento
+            else:
+                entrena_conteo = entrenamiento
+
             # El KMeans de zonas ve SOLO el entrenamiento de este corte.
             self._ajustar_kmeans(secuencias[entrenamiento])
             x = self._agregar_zona(base, secuencias).to_numpy()
@@ -432,13 +483,13 @@ class ModeloPredictor:
             rf_conteo = RandomForestRegressor(
                 n_estimators=300, random_state=self.semilla, n_jobs=-1
             )
-            rf_conteo.fit(x[entrenamiento], log_replicas[entrenamiento])
+            rf_conteo.fit(x[entrena_conteo], log_replicas[entrena_conteo])
             pred_conteo.append(np.expm1(rf_conteo.predict(x[prueba])))
             real_conteo.append(n_replicas[prueba])
             base_conteo.append(
                 np.full(
                     int(prueba.sum()),
-                    float(np.expm1(log_replicas[entrenamiento].mean())),
+                    float(np.expm1(log_replicas[entrena_conteo].mean())),
                 )
             )
 
@@ -485,13 +536,80 @@ class ModeloPredictor:
                 np.concatenate(pred_magnitud),
             )
 
-        # Modelo de produccion: reentrenado con TODO el catalogo.
+        # Evaluacion estandar 80% Train / 20% Test Cronologico (Holdout sin fuga temporal)
+        corte_80 = fechas.quantile(0.80)
+        entrena_80 = (fechas < corte_80).to_numpy()
+        prueba_80 = (fechas >= corte_80).to_numpy()
+        if "ventana_gk_dias" in secuencias.columns:
+            censura_80 = (
+                fechas + pd.to_timedelta(secuencias["ventana_gk_dias"], unit="D") > corte_80
+            ).to_numpy()
+            entrena_80_conteo = entrena_80 & (~censura_80)
+            if entrena_80_conteo.sum() < MIN_ENTRENAMIENTO:
+                entrena_80_conteo = entrena_80
+        else:
+            entrena_80_conteo = entrena_80
+
+        self._ajustar_kmeans(secuencias[entrena_80])
+        x_80 = self._agregar_zona(base, secuencias).to_numpy()
+
+        rf_conteo_80 = RandomForestRegressor(
+            n_estimators=300, random_state=self.semilla, n_jobs=-1
+        )
+        rf_conteo_80.fit(x_80[entrena_80_conteo], log_replicas[entrena_80_conteo])
+        pred_c_80 = np.expm1(rf_conteo_80.predict(x_80[prueba_80]))
+        base_c_80 = np.full(
+            int(prueba_80.sum()),
+            float(np.expm1(log_replicas[entrena_80_conteo].mean())),
+        )
+        metrica_c_80 = _metricas_regresion(
+            [n_replicas[prueba_80]], [pred_c_80], [base_c_80], log_escala=True
+        )
+
+        entrena_m_80 = entrena_80 & con_replica
+        prueba_m_80 = prueba_80 & con_replica
+        metrica_m_80 = {}
+        if entrena_m_80.sum() >= MIN_ENTRENAMIENTO_MAGNITUD and prueba_m_80.sum() > 0:
+            rf_mag_80 = RandomForestRegressor(
+                n_estimators=300, random_state=self.semilla, n_jobs=-1
+            )
+            rf_mag_80.fit(x_80[entrena_m_80], mag_max[entrena_m_80])
+            pred_m_80 = rf_mag_80.predict(x_80[prueba_m_80])
+            base_m_80 = np.full(
+                int(prueba_m_80.sum()), float(mag_max[entrena_m_80].mean())
+            )
+            metrica_m_80 = _metricas_regresion(
+                [mag_max[prueba_m_80]], [pred_m_80], [base_m_80]
+            )
+
+        self.metricas["holdout_80_20"] = {
+            "fecha_corte": pd.Timestamp(corte_80).strftime("%Y-%m-%d"),
+            "n_entrenamiento": int(entrena_80.sum()),
+            "n_entrenamiento_completas": int(entrena_80_conteo.sum()),
+            "n_prueba": int(prueba_80.sum()),
+            "conteo": metrica_c_80,
+            "magnitud": metrica_m_80,
+        }
+
+        # Modelo de produccion: reentrenado con todo el catalogo.
+        # Excluye del modelo de conteo las secuencias aun censuradas a la derecha
+        # para evitar sesgo negativo en eventos muy recientes.
         self._ajustar_kmeans(secuencias)
         x_final = self._agregar_zona(base, secuencias).to_numpy()
+
+        censuradas = (
+            secuencias["censurada_derecha"].to_numpy()
+            if "censurada_derecha" in secuencias.columns
+            else np.zeros(len(secuencias), dtype=bool)
+        )
+        entrena_prod_conteo = ~censuradas
+        if entrena_prod_conteo.sum() < MIN_ENTRENAMIENTO:
+            entrena_prod_conteo = np.ones(len(secuencias), dtype=bool)
+
         self.rf_conteo = RandomForestRegressor(
             n_estimators=300, random_state=self.semilla, n_jobs=-1
         )
-        self.rf_conteo.fit(x_final, log_replicas)
+        self.rf_conteo.fit(x_final[entrena_prod_conteo], log_replicas[entrena_prod_conteo])
         self.rf_magnitud = None
         if con_replica.sum() > 0:
             self.rf_magnitud = RandomForestRegressor(
@@ -514,6 +632,11 @@ class ModeloPredictor:
         )
         self.prob_replica_por_magnitud = tabla.to_dict()
 
+        self.metricas["censura"] = {
+            "total_secuencias": int(len(secuencias)),
+            "completas": int(entrena_prod_conteo.sum()),
+            "censuradas_derecha": int(censuradas.sum()),
+        }
         self.metricas["n_entrenamiento"] = int(len(secuencias))
         return self.metricas
 
