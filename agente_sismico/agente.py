@@ -27,14 +27,22 @@ from . import historial
 from . import pronostico
 from . import regiones
 from .memoria import MemoriaSismica
-from .percepcion import sensor_historico, sensor_instrumental, sensor_igp_en_vivo
+from .percepcion import (
+    medir_benchmark_ingesta,
+    sensor_historico,
+    sensor_igp_en_vivo,
+    sensor_instrumental,
+)
 from .razonamiento import (
+    FEATURES,
     ModeloPredictor,
     ajustes_omori_secuencias,
     construir_secuencias,
     declustering_gardner_knopoff,
     distancia_haversine,
+    medir_benchmark_declustering,
     nivel_riesgo,
+    resumen_ley_bath,
 )
 from .zonas import nombre_zona
 
@@ -102,19 +110,31 @@ class AgenteSismico:
         self.memoria.ajustes_omori = ajustes_omori_secuencias(etiquetado, self.memoria.secuencias)
         deltas = self.memoria.secuencias["delta_bath"].dropna()
         self.memoria.delta_bath_medio = float(deltas.mean())
+        self.memoria.resumen_bath = resumen_ley_bath(self.memoria.secuencias)
         p_promedio = (
             sum(a["p"] for a in self.memoria.ajustes_omori) / len(self.memoria.ajustes_omori)
             if self.memoria.ajustes_omori
             else float("nan")
         )
+        m65_media = self.memoria.resumen_bath.get("mayores_m65", {}).get("media", float("nan"))
         print(
             f"[RAZONAMIENTO] Omori ajustado a {len(self.memoria.ajustes_omori)} secuencias "
-            f"(p promedio = {p_promedio:.2f}); Bath delta M medio = "
-            f"{self.memoria.delta_bath_medio:.2f}"
+            f"(p promedio = {p_promedio:.2f}); Bath delta M (M>=6.5 sin truncamiento) = "
+            f"{m65_media:.2f} (crudo M>=3.0 = {self.memoria.delta_bath_medio:.2f})"
         )
 
-        print("[RAZONAMIENTO] Fase 3b: entrenando modelo ML (Random Forest)...")
+        print("[RAZONAMIENTO] Fase 3b: entrenando modelo ML (Hurdle + Random Forest Mc>=4.0)...")
         metricas = self.modelo.entrenar(self.memoria.secuencias, etiquetado)
+        metricas["resumen_bath"] = self.memoria.resumen_bath
+        try:
+            bench_ingesta = medir_benchmark_ingesta(self.ruta_instrumental)
+            bench_declust = medir_benchmark_declustering(etiquetado, muestra_n=2500)
+            metricas["benchmarks"] = {
+                "ingesta": bench_ingesta,
+                "declustering": bench_declust,
+            }
+        except Exception as err:
+            print(f"[RAZONAMIENTO] Aviso al medir benchmarks: {err}")
         self.memoria.modelos["random_forest"] = self.modelo
         self.memoria.metricas = metricas
         print(
@@ -238,10 +258,64 @@ class AgenteSismico:
                     f"  Secuencias Train (1960-{holdout.get('fecha_corte', '')[:4]}): {holdout.get('n_entrenamiento')} "
                     f"({holdout.get('n_entrenamiento_completas')} completadas)",
                     f"  Secuencias Test  (Holdout final): {holdout.get('n_prueba')}",
-                    f"  Conteo Replicas : MAE = {h_conteo.get('mae', float('nan')):.2f} | R2 = {h_conteo.get('r2', float('nan')):.3f} "
-                    f"(Baseline MAE = {h_conteo.get('baseline_mae', float('nan')):.2f})",
-                    f"  Magnitud Maxima : MAE = {h_mag.get('mae', float('nan')):.2f} | R2 = {h_mag.get('r2', float('nan')):.3f} "
-                    f"(Baseline MAE = {h_mag.get('baseline_mae', float('nan')):.2f})",
+                    f"  Conteo Replicas (Mc>=4.0): MAE = {h_conteo.get('mae', float('nan')):.2f} | "
+                    f"R2 = {h_conteo.get('r2', float('nan')):.3f} "
+                    f"(Baseline MAE = {h_conteo.get('baseline_mae', float('nan')):.2f} | "
+                    f"Baseline R2 = {h_conteo.get('baseline_r2', float('nan')):.3f})",
+                    f"  Magnitud Maxima          : MAE = {h_mag.get('mae', float('nan')):.2f} | "
+                    f"R2 = {h_mag.get('r2', float('nan')):.3f} "
+                    f"(Baseline MAE = {h_mag.get('baseline_mae', float('nan')):.2f} | "
+                    f"Baseline R2 = {h_mag.get('baseline_r2', float('nan')):.3f})",
+                ]
+            )
+
+        clf_h = m.get("clasificador_hurdle")
+        if clf_h:
+            lineas.extend(
+                [
+                    "",
+                    "MODELO HURDLE (ETAPA 1 - CLASIFICADOR CALIBRADO P(replicas >= 1)):",
+                    f"  Brier Score = {clf_h.get('brier_score', float('nan')):.4f} | "
+                    f"ROC-AUC = {clf_h.get('roc_auc', float('nan')):.4f}",
+                ]
+            )
+
+        comp_mc = m.get("comparativa_completitud")
+        if comp_mc:
+            c_m4 = comp_mc.get("holdout_homogeneo_m4", {})
+            c_m3 = comp_mc.get("holdout_crudo_m3", {})
+            lineas.extend(
+                [
+                    "",
+                    "CORRECCION DE COMPLETITUD SISMICA (CENSURA A LA IZQUIERDA):",
+                    f"  Secuencias totales M>=3.0: {comp_mc.get('secuencias_totales_m3')} | "
+                    f"Homogeneas Mc>=4.0: {comp_mc.get('secuencias_homogeneas_m4')} "
+                    f"(excluidas bajo Mc: {comp_mc.get('excluidas_bajo_mc')})",
+                    f"  Holdout Mc>=4.0 (homogeneo) : MAE = {c_m4.get('mae', float('nan')):.2f} | "
+                    f"RMSE = {c_m4.get('rmse', float('nan')):.2f} | R2 = {c_m4.get('r2', float('nan')):.3f}",
+                    f"  Holdout M>=3.0  (con sesgo) : MAE = {c_m3.get('mae', float('nan')):.2f} | "
+                    f"RMSE = {c_m3.get('rmse', float('nan')):.2f} | R2 = {c_m3.get('r2', float('nan')):.3f}",
+                ]
+            )
+
+        res_bath = m.get("resumen_bath") or self.memoria.resumen_bath
+        if res_bath:
+            b3 = res_bath.get("catalogo_crudo_m3", {})
+            b5 = res_bath.get("significativos_m5", {})
+            b6 = res_bath.get("fuertes_m6", {})
+            b65 = res_bath.get("mayores_m65", {})
+            lineas.extend(
+                [
+                    "",
+                    "AUDITORIA DE LA LEY DE BATH (delta M = M_principal - M_max_replica):",
+                    f"  Catalogo crudo M>=3.0 (n={b3.get('n', 0):4d}, truncado por Mc~4.5): "
+                    f"media = {b3.get('media', float('nan')):.2f} | mediana = {b3.get('mediana', float('nan')):.2f}",
+                    f"  Significativos M>=5.0 (n={b5.get('n', 0):4d})                     : "
+                    f"media = {b5.get('media', float('nan')):.2f} | mediana = {b5.get('mediana', float('nan')):.2f}",
+                    f"  Fuertes        M>=6.0 (n={b6.get('n', 0):4d})                     : "
+                    f"media = {b6.get('media', float('nan')):.2f} | mediana = {b6.get('mediana', float('nan')):.2f}",
+                    f"  Mayores        M>=6.5 (n={b65.get('n', 0):4d}, sin truncamiento Mc): "
+                    f"media = {b65.get('media', float('nan')):.2f} | mediana = {b65.get('mediana', float('nan')):.2f} (teorico ~1.20)",
                 ]
             )
 
@@ -251,10 +325,27 @@ class AgenteSismico:
                 [
                     "",
                     "CONTROL DE CENSURA SISMOLOGICA:",
-                    f"  Total secuencias en catalogo : {censura.get('total_secuencias')}",
+                    f"  Total secuencias Mc>=4.0     : {censura.get('total_secuencias')}",
                     f"  Secuencias cerradas/completas: {censura.get('completas')} (entrenamiento valido)",
                     f"  Censuradas a la derecha      : {censura.get('censuradas_derecha')} "
                     "(con ventana Gardner-Knopoff en curso, excluidas para evitar subestimacion)",
+                ]
+            )
+
+        bench = m.get("benchmarks")
+        if bench:
+            bi = bench.get("ingesta", {})
+            bd = bench.get("declustering", {})
+            lineas.extend(
+                [
+                    "",
+                    "BENCHMARKS REALES CRONOMETRADOS:",
+                    f"  Ingesta Excel vs Parquet ({bi.get('n_filas', 0)} filas): "
+                    f"Excel = {bi.get('tiempo_excel_s', 0):.4f} s vs Parquet = {bi.get('tiempo_parquet_s', 0):.4f} s "
+                    f"-> Speedup real = {bi.get('speedup_x', 0):.1f}x",
+                    f"  Declustering Vectorizado vs Bucle ({bd.get('n_muestra', 0)} eventos): "
+                    f"Bucle = {bd.get('tiempo_bucle_s', 0):.4f} s vs Vectorizado = {bd.get('tiempo_vectorizado_s', 0):.4f} s "
+                    f"-> Speedup real = {bd.get('speedup_x', 0):.2f}x",
                 ]
             )
 
@@ -314,26 +405,43 @@ class AgenteSismico:
     def emitir_alerta(self, evento: dict) -> str:
         """Evaluacion individual de un evento concreto: percibir -> decidir -> actuar."""
         diagnostico = self.modelo.predecir(evento)
-        nivel = nivel_riesgo(evento["magnitud"], diagnostico["n_replicas_esperadas"])
+        nivel = nivel_riesgo(
+            evento["magnitud"],
+            diagnostico["n_replicas_esperadas"],
+            profundidad_km=evento.get("profundidad_km", 40.0),
+            distancia_costa_km=diagnostico.get("distancia_costa_km", 50.0),
+            n_p90=diagnostico.get("n_replicas_p90"),
+        )
         texto = accion.emitir_alerta(evento, diagnostico, nivel, modo="EVALUACION INDIVIDUAL")
         ruta = os.path.join(self.carpeta_salida, "alerta_evento.txt")
         accion.guardar_texto(texto, ruta)
         return texto
 
-    def modo_en_vivo(self, dias_atras: int = 90, horas_primera_vez: int = 48) -> str:
+    def modo_en_vivo(
+        self,
+        dias_atras: int = 90,
+        horas_primera_vez: int = 48,
+        reentrenar: bool = False,
+        progreso_callback=None,
+    ) -> str:
         """Ciclo en vivo: consulta al IGP oficial y reporta TODO evento nuevo.
 
         Diferencia cada evento percibido:
         - Sismo principal nuevo -> alerta de riesgo con predicciones.
         - Replica nueva -> linea compacta indicando a que secuencia pertenece.
 
-        Aprendizaje continuo: si el IGP trae eventos nuevos, el cerebro se
-        re-etiqueta y re-entrena con ellos; si no, se reutiliza el cerebro
-        persistido en disco y la corrida toma segundos.
-
-        Todo queda en un unico archivo escrito para personas:
-        salida/reporte_en_vivo.txt.
+        Si reentrenar=False (por defecto en UI), realiza declustering e inferencia
+        rapida en segundos reutilizando el modelo ML entrenado. Si reentrenar=True,
+        ejecuta el ciclo completo de re-entrenamiento del bosque aleatorio.
         """
+        def _notificar(msg: str, frac: float) -> None:
+            if progreso_callback is not None:
+                try:
+                    progreso_callback(msg, frac)
+                except Exception:
+                    pass
+
+        _notificar("Inicializando memoria sismica...", 0.08)
         self.iniciar()
         if self.memoria.historico is None and self.ruta_historico:
             print("[PERCEPCION] Leyendo registro historico (1471-1959)...")
@@ -342,6 +450,7 @@ class AgenteSismico:
             except Exception as error:
                 print(f"[PERCEPCION] Historico no disponible: {error}")
 
+        _notificar("Consultando portal oficial del IGP/CENSIS...", 0.25)
         print("[VIVO] Consultando el portal oficial del IGP/CENSIS...")
         vivo = sensor_igp_en_vivo(
             dias_atras=dias_atras,
@@ -352,10 +461,18 @@ class AgenteSismico:
         estado = self._leer_estado_vivo()
         etiquetado = self.memoria.catalogo_etiquetado.reset_index(drop=True)
         cuerpo_cerebro = "sin cambios desde la ultima consulta"
+        n_nuevos_detectados = 0
 
         if vivo.empty:
             print("[VIVO] Sin respuesta del IGP; se usa el cerebro guardado")
             candidatos = pd.DataFrame()
+            if reentrenar:
+                _notificar("Re-entrenando modelos ML con el catalogo en memoria...", 0.65)
+                self.razonar(catalogo_etiquetado=etiquetado)
+                self.actuar()
+                self.retroalimentar()
+                etiquetado = self.memoria.catalogo_etiquetado.reset_index(drop=True)
+                cuerpo_cerebro = "re-entrenado completo sobre catalogo en memoria"
         else:
             print(f"[VIVO] {len(vivo)} eventos recientes percibidos del catalogo oficial")
             claves = ["datetime_utc", "latitud", "longitud", "magnitud"]
@@ -363,18 +480,57 @@ class AgenteSismico:
                 [etiquetado[claves], vivo[claves]], keys=["memoria", "vivo"]
             ).duplicated(keep="first")
             nuevos = vivo[(~marca.loc["vivo"]).to_numpy()]
+            n_nuevos_detectados = int(len(nuevos))
             print(f"[VIVO] {len(nuevos)} evento(s) genuinamente nuevo(s) para el cerebro")
 
             if len(nuevos) > 0:
-                print("[VIVO] Aprendizaje continuo: re-etiquetando y re-entrenando...")
-                base = etiquetado.drop(columns=["rol", "principal_idx"])
+                _notificar(
+                    f"Declustering Gardner-Knopoff ({len(nuevos)} eventos nuevos)...",
+                    0.50,
+                )
+                cols_a_quitar = [
+                    c for c in ["rol", "principal_idx"] if c in etiquetado.columns
+                ]
+                base = etiquetado.drop(columns=cols_a_quitar)
                 combinado = pd.concat([base, nuevos], ignore_index=True)
                 combinado = combinado.drop_duplicates(subset=claves)
                 combinado = combinado.sort_values("datetime_utc").reset_index(drop=True)
                 etiquetado = declustering_gardner_knopoff(combinado)
+                if reentrenar:
+                    _notificar("Re-entrenando modelos ML con eventos nuevos...", 0.70)
+                    print("[VIVO] Aprendizaje continuo: re-etiquetando y re-entrenando...")
+                    self.razonar(catalogo_etiquetado=etiquetado)
+                    self.actuar()
+                    self.retroalimentar()
+                    etiquetado = self.memoria.catalogo_etiquetado.reset_index(drop=True)
+                    cuerpo_cerebro = (
+                        f"re-entrenado con {len(nuevos)} evento(s) nuevo(s) del IGP"
+                    )
+                else:
+                    _notificar("Actualizando secuencias e indice espacial rapido...", 0.70)
+                    print("[VIVO] Actualizacion rapida: declustering e inferencia sin re-entrenar...")
+                    self.memoria.catalogo_etiquetado = etiquetado.reset_index(drop=True)
+                    self.memoria.secuencias = construir_secuencias(etiquetado)
+                    self.modelo._preparar_entorno_espacial(etiquetado)
+                    self.memoria.pronostico = pronostico.calcular_pronostico(etiquetado)
+                    if self.memoria.historico is not None:
+                        self.memoria.pronostico_regional = (
+                            regiones.calcular_pronostico_regionales(
+                                etiquetado, self.memoria.historico
+                            )
+                        )
+                    self._guardar_cerebro()
+                    cuerpo_cerebro = (
+                        f"actualizado rapido con {len(nuevos)} evento(s) nuevo(s) del IGP"
+                    )
+            elif reentrenar:
+                _notificar("Re-entrenando modelo ML completo sobre catalogo actual...", 0.65)
+                print("[VIVO] Re-entrenamiento completo solicitado por el usuario...")
                 self.razonar(catalogo_etiquetado=etiquetado)
+                self.actuar()
+                self.retroalimentar()
                 etiquetado = self.memoria.catalogo_etiquetado.reset_index(drop=True)
-                cuerpo_cerebro = f"actualizado con {len(nuevos)} evento(s) nuevo(s) del IGP"
+                cuerpo_cerebro = "re-entrenado completo sobre catalogo actual"
             else:
                 print("[VIVO] Sin eventos nuevos: cerebro reutilizado (corrida rapida)")
 
@@ -388,6 +544,14 @@ class AgenteSismico:
                 candidatos = etiquetado[etiquetado["datetime_utc"] >= limite]
             candidatos = candidatos.reset_index(drop=True)
 
+        self.ultimo_resumen_vivo = {
+            "actualizado": n_nuevos_detectados > 0 or bool(reentrenar),
+            "eventos_nuevos": n_nuevos_detectados,
+            "reentrenado": bool(reentrenar),
+            "estado_cerebro": cuerpo_cerebro,
+        }
+
+        _notificar("Generando diagnostico y reporte operativo...", 0.88)
         print(f"[VIVO] {len(candidatos)} evento(s) nuevo(s) por evaluar")
 
         replicas_por_principal = (
@@ -409,7 +573,11 @@ class AgenteSismico:
                 }
                 diagnostico = self.modelo.predecir(evento)
                 nivel = nivel_riesgo(
-                    evento["magnitud"], diagnostico["n_replicas_esperadas"]
+                    evento["magnitud"],
+                    diagnostico["n_replicas_esperadas"],
+                    profundidad_km=evento["profundidad_km"],
+                    distancia_costa_km=diagnostico.get("distancia_costa_km", 50.0),
+                    n_p90=diagnostico.get("n_replicas_p90"),
                 )
                 cajas_riesgo.append(
                     accion.emitir_alerta(
@@ -769,6 +937,7 @@ class AgenteSismico:
             "modelo": self.modelo,
             "metricas": self.memoria.metricas,
             "delta_bath_medio": self.memoria.delta_bath_medio,
+            "resumen_bath": self.memoria.resumen_bath,
             "ajustes_omori": self.memoria.ajustes_omori,
             "pronostico": self.memoria.pronostico,
             "pronostico_regional": self.memoria.pronostico_regional,
@@ -787,12 +956,28 @@ class AgenteSismico:
         except Exception as error:
             print(f"[MEMORIA] Cerebro persistido ilegible ({error}); se vuelve a aprender")
             return False
+        modelo_cargado = paquete["modelo"]
+        rf_c = getattr(modelo_cargado, "rf_conteo", None)
+        if (
+            rf_c is None
+            or getattr(rf_c, "n_features_in_", None) != len(FEATURES)
+            or getattr(modelo_cargado, "clf_replica", None) is None
+        ):
+            print(
+                "[MEMORIA] Esquema de features/Hurdle actualizado; se re-entrena el cerebro"
+            )
+            return False
         self.memoria.catalogo_etiquetado = paquete["catalogo_etiquetado"]
         self.memoria.secuencias = paquete["secuencias"]
-        self.modelo = paquete["modelo"]
+        self.modelo = modelo_cargado
         self.memoria.modelos["random_forest"] = self.modelo
         self.memoria.metricas = paquete["metricas"]
         self.memoria.delta_bath_medio = paquete["delta_bath_medio"]
+        self.memoria.resumen_bath = paquete.get("resumen_bath") or (
+            resumen_ley_bath(self.memoria.secuencias)
+            if self.memoria.secuencias is not None
+            else {}
+        )
         self.memoria.ajustes_omori = paquete.get("ajustes_omori", [])
         self.memoria.pronostico = paquete.get("pronostico")
         self.memoria.pronostico_regional = paquete.get("pronostico_regional") or []

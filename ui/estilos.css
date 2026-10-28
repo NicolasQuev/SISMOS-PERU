@@ -1,0 +1,258 @@
+/* Tema Observatorio Geofísico Sobrio (CENSIS / IGP) — Sin gradientes saturados ni estética "AI slop" */
+
+.stApp {
+    background-color: #0d1015;
+    color: #e6edf3;
+}
+
+.block-container {
+    padding-top: 1.25rem;
+    padding-bottom: 2.25rem;
+    max-width: 1460px;
+}
+
+/* Accesibilidad por teclado (WCAG 2.4.7 Focus Visible) */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+[role="tab"]:focus-visible,
+summary:focus-visible {
+    outline: 2px solid #79a6c8 !important;
+    outline-offset: 2px !important;
+}
+
+/* Tarjetas de métricas sobrias y sin truncamiento de texto */
+div[data-testid="stMetric"] {
+    background-color: #141820;
+    padding: 14px 16px;
+    border-radius: 8px;
+    border: 1px solid #252b36;
+}
+
+div[data-testid="stMetricLabel"],
+div[data-testid="stMetricLabel"] p {
+    font-size: 0.82rem !important;
+    color: #9ca6b5 !important;
+    font-weight: 600 !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: unset !important;
+    line-height: 1.3 !important;
+}
+
+div[data-testid="stMetricValue"] {
+    font-size: 1.48rem !important;
+    font-weight: 700 !important;
+    color: #f0f4f8 !important;
+}
+
+div[data-testid="stMetricDelta"],
+div[data-testid="stMetricDelta"] div {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: unset !important;
+    font-size: 0.78rem !important;
+}
+
+/* Cabecera institucional sobria */
+.censis-banner {
+    background-color: #141820;
+    border: 1px solid #252b36;
+    border-left: 4px solid #c2593f;
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin-bottom: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.censis-title {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #f0f4f8;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.censis-sub {
+    color: #9ca6b5;
+    font-size: 0.88rem;
+    margin-top: 4px;
+    line-height: 1.4;
+}
+
+.pulse-dot {
+    width: 9px;
+    height: 9px;
+    background-color: #388e6c;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.igp-link-btn {
+    background-color: #1c222d;
+    border: 1px solid #343d4d;
+    color: #d0dae5 !important;
+    padding: 7px 14px;
+    border-radius: 6px;
+    text-decoration: none !important;
+    font-size: 0.83rem;
+    font-weight: 600;
+    display: inline-block;
+}
+
+.igp-link-btn:hover {
+    background-color: #252d3b;
+    border-color: #56637a;
+    color: #ffffff !important;
+}
+
+/* Estado Operativo (sobrio, institucional) */
+.coe-semaforo {
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin-bottom: 16px;
+    border: 1px solid #252b36;
+    background-color: #141820;
+}
+
+.coe-semaforo-verde {
+    border-left: 5px solid #388e6c;
+}
+
+.coe-semaforo-ambar {
+    border-left: 5px solid #d19a42;
+}
+
+.coe-semaforo-rojo {
+    border-left: 5px solid #c2593f;
+}
+
+/* Barra informativa del último sismo sobre el mapa */
+.gps-callout {
+    background-color: #141820;
+    border: 1px solid #252b36;
+    border-left: 4px solid #c2593f;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.gps-pin-badge {
+    background-color: #c2593f;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 0.74rem;
+    padding: 3px 9px;
+    border-radius: 4px;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    display: inline-block;
+}
+
+.pred-badge {
+    background-color: #1d2633;
+    border: 1px solid #344357;
+    color: #c5d1de;
+    font-weight: 600;
+    font-size: 0.74rem;
+    padding: 3px 9px;
+    border-radius: 4px;
+    display: inline-block;
+}
+
+.filter-warn-badge {
+    background-color: #292114;
+    border: 1px solid #8a6421;
+    color: #ebd098;
+    font-weight: 600;
+    font-size: 0.78rem;
+    padding: 4px 10px;
+    border-radius: 4px;
+    margin-top: 6px;
+    display: inline-block;
+}
+
+/* Arquitectura y Stack */
+.arch-step {
+    background-color: #141820;
+    border: 1px solid #252b36;
+    border-top: 2px solid #4f84a8;
+    border-radius: 8px;
+    padding: 14px;
+    height: 100%;
+}
+
+.arch-step h4 {
+    margin: 0 0 6px 0;
+    font-size: 0.92rem;
+    color: #e6edf3;
+}
+
+.arch-step p {
+    margin: 0;
+    font-size: 0.83rem;
+    color: #b1bac4;
+    line-height: 1.45;
+}
+
+.tech-summary-box {
+    background-color: #141820;
+    border: 1px solid #252b36;
+    border-left: 4px solid #388e6c;
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin: 14px 0 18px 0;
+}
+
+.tech-cat-card {
+    background-color: #0d1015;
+    border: 1px solid #222731;
+    border-radius: 6px;
+    padding: 12px 14px;
+    height: 100%;
+}
+
+.tech-cat-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #9ca6b5;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 8px;
+}
+
+.tech-pill {
+    display: inline-block;
+    background-color: #1b212c;
+    border: 1px solid #2f3847;
+    color: #d0dae5;
+    font-size: 0.75rem;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 4px;
+    margin: 2px 4px 2px 0;
+}
+
+.tech-pill-green {
+    background-color: #14261f;
+    border-color: #295241;
+    color: #9cd4bc;
+}
+
+.tech-pill-amber {
+    background-color: #261f13;
+    border-color: #594522;
+    color: #e3c188;
+}

@@ -1,81 +1,97 @@
 RESUMEN DE DESEMPENO DEL AGENTE SISMICO
 =======================================
 Catalogo historico en memoria: 180 eventos
-Eventos etiquetados: 8646 principales, 17161 replicas
-Secuencias con al menos una replica: 3245
-Ley de Bath observada: delta M medio = 0.38
+Eventos etiquetados: 8647 principales, 17162 replicas
+Secuencias con al menos una replica: 3245 (M>=3.0) | 3121 (Mc>=4.0 homogeneo)
+Ley de Bath (delta M): M>=6.5 sin truncamiento = 1.22 (mediana 1.20) | M>=5.0 = 0.48 | catalogo crudo M>=3.0 = 0.38
 Pronostico regional: 17 zonas con datos suficientes
 
 Secuencias Omori ajustadas : 50
 
 Modelo ML - numero de replicas (validacion walk-forward 2006-2026):
-  MAE       = 1.52
-  MAE (log) = 0.33
-  RMSE      = 5.43
-  R2        = 0.526
-  Baseline  = 2.33 (predecir el promedio; R2 = -0.035)
+  MAE       = 1.44
+  MAE (log) = 0.32
+  RMSE      = 5.07
+  R2        = 0.584
+  Baseline  = 2.32 (predecir el promedio; R2 = -0.036)
 
 Modelo ML - magnitud maxima de replica (validacion walk-forward 2006-2026):
-  MAE  = 0.22
-  RMSE = 0.31
-  R2   = 0.600
-  Baseline = 0.42 (predecir el promedio; R2 = -0.295)
+  MAE  = 0.20
+  RMSE = 0.28
+  R2   = 0.608
+  Baseline = 0.40 (predecir el promedio; R2 = -0.260)
 
-ESTANDAR 80% TRAIN / 20% TEST CRONOLOGICO (Corte: 2020-04-26):
-  Secuencias Train (1960-2020): 6916 (6873 completadas)
-  Secuencias Test  (Holdout final): 1730
-  Conteo Replicas : MAE = 1.28 | R2 = 0.476 (Baseline MAE = 1.86)
-  Magnitud Maxima : MAE = 0.29 | R2 = 0.510 (Baseline MAE = 0.69)
+ESTANDAR 80% TRAIN / 20% TEST CRONOLOGICO (Corte: 2018-09-07):
+  Secuencias Train (1960-2018): 6516 (6480 completadas)
+  Secuencias Test  (Holdout final): 1630
+  Conteo Replicas (Mc>=4.0): MAE = 0.97 | R2 = 0.355 (Baseline MAE = 1.70 | Baseline R2 = -0.022)
+  Magnitud Maxima          : MAE = 0.32 | R2 = 0.360 (Baseline MAE = 0.62 | Baseline R2 = -0.999)
+
+MODELO HURDLE (ETAPA 1 - CLASIFICADOR CALIBRADO P(replicas >= 1)):
+  Brier Score = 0.1252 | ROC-AUC = 0.8563
+
+CORRECCION DE COMPLETITUD SISMICA (CENSURA A LA IZQUIERDA):
+  Secuencias totales M>=3.0: 8647 | Homogeneas Mc>=4.0: 8146 (excluidas bajo Mc: 501)
+  Holdout Mc>=4.0 (homogeneo) : MAE = 0.97 | RMSE = 3.76 | R2 = 0.355
+  Holdout M>=3.0  (con sesgo) : MAE = 1.43 | RMSE = 5.04 | R2 = 0.381
+
+AUDITORIA DE LA LEY DE BATH (delta M = M_principal - M_max_replica):
+  Catalogo crudo M>=3.0 (n=3245, truncado por Mc~4.5): media = 0.38 | mediana = 0.30
+  Significativos M>=5.0 (n=1814)                     : media = 0.48 | mediana = 0.40
+  Fuertes        M>=6.0 (n= 229)                     : media = 0.90 | mediana = 0.90
+  Mayores        M>=6.5 (n=  79, sin truncamiento Mc): media = 1.22 | mediana = 1.20 (teorico ~1.20)
 
 CONTROL DE CENSURA SISMOLOGICA:
-  Total secuencias en catalogo : 8646
-  Secuencias cerradas/completas: 8626 (entrenamiento valido)
-  Censuradas a la derecha      : 20 (con ventana Gardner-Knopoff en curso, excluidas para evitar subestimacion)
+  Total secuencias Mc>=4.0     : 8146
+  Secuencias cerradas/completas: 8128 (entrenamiento valido)
+  Censuradas a la derecha      : 18 (con ventana Gardner-Knopoff en curso, excluidas para evitar subestimacion)
+
+BENCHMARKS REALES CRONOMETRADOS:
+  Ingesta Excel vs Parquet (25663 filas): Excel = 0.6131 s vs Parquet = 0.0045 s -> Speedup real = 134.9x
+  Declustering Vectorizado vs Bucle (2500 eventos): Bucle = 0.1735 s vs Vectorizado = 0.0162 s -> Speedup real = 10.68x
 
 Importancia de variables (conteo):
-  magnitud               0.473
-  actividad_previa_30d   0.166
-  profundidad_km         0.077
-  latitud                0.070
-  longitud               0.069
-  hora_cos               0.038
-  hora_sin               0.036
-  mes_cos                0.028
-  mes_sin                0.027
-  zona                   0.015
+  magnitud               0.485
+  tasa_local_historica   0.245
+  distancia_costa_km     0.055
+  profundidad_km         0.052
+  longitud               0.051
+  latitud                0.050
+  actividad_previa_30d   0.048
+  zona                   0.010
+  regimen_profundidad    0.004
 
-CAMBIOS RESPECTO A LA CORRIDA ANTERIOR (2026-10-26 07:06)
+CAMBIOS RESPECTO A LA CORRIDA ANTERIOR (2026-10-27 18:39)
 ----------------------------------------------
-  Reentrenado             : no (cerebro reutilizado)
-  Eventos catalogo        : 25807 (sin cambios)
-  Principales             : 8646 (sin cambios)
-  Replicas                : 17161 (sin cambios)
-  Secuencias entren.      : 8646 (sin cambios)
-  Secuencias prueba       : 4482 (sin cambios)
-  Conteo MAE              : 1.522 (sin cambios)
-  Conteo MAE (log)        : 0.330 (sin cambios)
-  Conteo RMSE             : 5.430 (sin cambios)
-  Conteo R2               : 0.526 (sin cambios)
-  Conteo Baseline MAE     : 2.325 (sin cambios)
-  Magnitud MAE            : 0.220 (sin cambios)
-  Magnitud RMSE           : 0.307 (sin cambios)
-  Magnitud R2             : 0.600 (sin cambios)
-  Magnitud Baseline MAE   : 0.425 (sin cambios)
-  (nada cambio respecto a la corrida anterior)
+  Reentrenado             : si
+  Eventos catalogo        : 25663 -> 25809 (+146)
+  Principales             : 8596 -> 8647 (+51)
+  Replicas                : 17067 -> 17162 (+95)
+  Secuencias entren.      : 8130 -> 8146 (+16)
+  Secuencias prueba       : 3966 -> 3982 (+16)
+  Conteo MAE              : 1.453 -> 1.444 (-0.009, mejora)
+  Conteo MAE (log)        : 0.323 -> 0.321 (-0.002, mejora)
+  Conteo RMSE             : 5.106 -> 5.074 (-0.032, mejora)
+  Conteo R2               : 0.580 -> 0.584 (+0.004, mejora)
+  Conteo Baseline MAE     : 2.323 -> 2.323 (-0.000, mejora)
+  Magnitud MAE            : 0.200 -> 0.201 (+0.001, empeora)
+  Magnitud RMSE           : 0.286 -> 0.283 (-0.002, mejora)
+  Magnitud R2             : 0.597 -> 0.608 (+0.012, mejora)
+  Magnitud Baseline MAE   : 0.393 -> 0.396 (+0.003, empeora)
 
 CAMBIOS EN EL PRONOSTICO (30 dias; los pp son puntos porcentuales)
 ----------------------------------------------
-  Nacional M>=4.5 :  93.31% (+0.000 pp)
-  Nacional M>=5.0 :  94.55% (+0.000 pp)
-  Nacional M>=5.5 :  63.25% (+0.000 pp)
-  Nacional M>=6.0 :  29.14% (+0.000 pp)
-  Nacional M>=7.0 :   4.00% (+0.000 pp)
+  Nacional M>=4.5 :  93.31% (-0.322 pp)
+  Nacional M>=5.0 :  94.55% (-0.022 pp)
+  Nacional M>=5.5 :  63.25% (-0.060 pp)
+  Nacional M>=6.0 :  29.14% (-0.045 pp)
+  Nacional M>=7.0 :   4.00% (-0.009 pp)
 
-  Pucallpa     M>=5.0:  33.07% (+0.000 pp)
-  Moyobamba    M>=5.0:  26.43% (+0.000 pp)
-  Piura        M>=5.0:  24.33% (+0.000 pp)
-  Tacna        M>=5.0:  23.06% (+0.000 pp)
-  Camaná       M>=5.0:  18.83% (+0.000 pp)
+  Pucallpa     M>=5.0:  33.07% (-0.056 pp)
+  Moyobamba    M>=5.0:  26.43% (+0.002 pp)
+  Piura        M>=5.0:  24.33% (-0.044 pp)
+  Tacna        M>=5.0:  23.06% (-0.042 pp)
+  Camaná       M>=5.0:  18.83% (+0.026 pp)
 
 PRONOSTICO ESTADISTICO DE SISMICIDAD (todo el Peru):
 En el Peru ocurre un sismo de magnitud 5 o mas, en promedio, cada ~10 dias.

@@ -13,18 +13,20 @@ Dos partes con el mismo metodo:
    (|real - esperado| <= 2*raiz(esperado + 1)), justa cuando los conteos
    por zona son chicos y el simple ratio se dispara por ruido.
 """
+from __future__ import annotations
+
 import sys
 
-from agente_sismico import pronostico
+from agente_sismico import config, pronostico
 from agente_sismico.accion import guardar_texto
 from agente_sismico.percepcion import sensor_instrumental
 from agente_sismico.razonamiento import declustering_gardner_knopoff
 from agente_sismico.regiones import verificar_pronostico_regionales
 
-CORTES = ["2006-01-01", "2011-01-01", "2016-01-01"]
+CORTES = list(config.CORTES_EVALUACION)
 
 
-def _lineas_regionales(regional: list) -> list:
+def _lineas_regionales(regional: list) -> list[str]:
     lineas = [
         "  BACKTEST REGIONAL (GR por region, Voronoi por ciudad):",
         "  Criterio por celda: |real - esperado| <= 2*raiz(esperado+1) (banda Poisson ~95%).",
@@ -79,9 +81,7 @@ def main() -> None:
         sys.stdout.reconfigure(encoding="utf-8")
 
     print("Preparando catalogo etiquetado (declustering)...")
-    catalogo = sensor_instrumental(
-        "datos-sismicos_Instrumental_1960-01-01_2026-08-30.xlsx"
-    )
+    catalogo = sensor_instrumental(config.RUTA_INSTRUMENTAL)
     etiquetado = declustering_gardner_knopoff(catalogo)
 
     lineas = [
@@ -126,7 +126,7 @@ def main() -> None:
 
     texto = "\n".join(lineas)
     print(texto)
-    guardar_texto(texto, "salida/backtest_pronostico.txt")
+    guardar_texto(texto, str(config.RUTA_BACKTEST_TXT))
 
 
 if __name__ == "__main__":

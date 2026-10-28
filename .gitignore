@@ -1,9 +1,17 @@
-# Entorno virtual de Python: se crea con ejecutar.bat o "python -m venv .venv"
+# Entorno virtual de Python: se crea con ejecutar.sh / ejecutar.bat
 .venv/
 
-# Bytecode compilado
+# Bytecode compilado y cache de tests
 __pycache__/
 *.py[cod]
+.pytest_cache/
 
 # Cache columnar de datos
 *.parquet
+
+# Artefactos pesados o autogenerados en salida/
+salida/modelos/*.joblib
+salida/*.csv
+salida/graficos/*.png
+salida/log_*.txt
+salida/datos_vivo/igp_vivo_reciente.xlsx

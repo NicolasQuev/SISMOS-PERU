@@ -1,36 +1,37 @@
 """Razonamiento y decision del agente.
 
-Fase 2 (deteccion): declustering de Gardner-Knopoff, el metodo clasico usado
-por el USGS para separar sismos principales de sus replicas usando ventanas
-espacio-temporales dependientes de la magnitud.
+Fase 2 (deteccion): declustering de Gardner-Knopoff vectorizado O(N log N) con
+busqueda binaria temporal y caja delimitadora espacial.
 
-Fase 3 (prediccion): leyes empiricas (Omori para el decaimiento temporal de
-las replicas, Bath para la diferencia de magnitud entre principal y la mayor
-replica) y un modelo de Machine Learning (Random Forest) entrenado sobre las
-secuencias detectadas para estimar, ante un sismo principal nuevo, cuantas
-replicas se esperan y con que magnitud maxima.
+Fase 3 (prediccion):
+- Leyes empiricas: Omori para el decaimiento temporal y Ley de Bath auditada por
+  regimen de completitud (M>=3.0 crudo vs M>=5.0, M>=6.0 y M>=6.5 sin truncamiento).
+- Modelo ML en Dos Etapas (Hurdle) libre de censura instrumental (Mc >= 4.0) y
+  de ruido ciclico temporal, con variables sismotectonicas fisicas, probabilidades
+  calibradas (CalibratedClassifierCV) e intervalos de incertidumbre (P10, P50, P90).
 """
 from __future__ import annotations
 
 import math
+import time
 
 import numpy as np
 import pandas as pd
 from scipy.optimize import curve_fit
 from scipy.spatial import cKDTree
+from sklearn.calibration import CalibratedClassifierCV
 from sklearn.cluster import KMeans
-from sklearn.ensemble import RandomForestRegressor
-from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
+from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
+from sklearn.metrics import (
+    brier_score_loss,
+    mean_absolute_error,
+    r2_score,
+    roc_auc_score,
+    root_mean_squared_error,
+)
 
-# Ventanas espacio-temporales de Gardner-Knopoff para separar replicas.
-#
-# NOTA: la tabla clasica del USGS usa radios gigantes para sismos grandes
-# (M7 -> 510 km, M8 -> 1140 km). Eso hace que un sismo independiente a 500 km
-# de distancia (ej. en Lima) quede etiquetado como "replica" de un sismo de
-# Marcona, lo cual es fisicamente incorrecto. Por eso aqui se ACOTA el radio
-# a un maximo de 200 km y la ventana temporal a 365 dias (1 anio): la zona de
-# replicas real de un sismo es del orden del tamano de su ruptura (~100-200 km
-# en sismos grandes), no de todo el pais.
+from . import config
+
 TABLA_GARDNER_KNOPOFF = {
     2.5: (13.5, 3.0),
     3.0: (20.0, 6.0),
@@ -46,68 +47,109 @@ TABLA_GARDNER_KNOPOFF = {
     8.0: (200.0, 365.0),
 }
 
+# Puntos costeros de referencia (latitud, longitud) a lo largo del margen de subduccion peruano
+COSTA_REFERENCIA_PERU = np.array(
+    [
+        [-4.58, -81.27],   # Talara / Norte
+        [-5.19, -80.63],   # Piura / Paita
+        [-6.77, -79.84],   # Chiclayo / Pimentel
+        [-8.11, -79.03],   # Trujillo / Salaverry
+        [-9.08, -78.59],   # Chimbote
+        [-11.10, -77.61],  # Huacho
+        [-12.05, -77.04],  # Lima / Callao
+        [-13.71, -76.20],  # Pisco
+        [-15.35, -75.15],  # Marcona
+        [-16.62, -72.71],  # Camana
+        [-17.64, -71.34],  # Ilo
+        [-18.01, -70.25],  # Tacna / Sur
+    ],
+    dtype=float,
+)
+
+# Variables fisicas y sismotectonicas (poda de hora_sin/cos y mes_sin/cos sin sustento fisico)
 FEATURES = [
     "magnitud",
     "profundidad_km",
     "latitud",
     "longitud",
-    "hora_sin",
-    "hora_cos",
-    "mes_sin",
-    "mes_cos",
-    "zona",
+    "distancia_costa_km",
+    "regimen_profundidad",
+    "tasa_local_historica",
     "actividad_previa_30d",
+    "zona",
 ]
 
-# Cortes de la validacion walk-forward: cada corte entrena con el pasado y
-# prueba con el tramo siguiente (2006-2011, 2011-2016, 2016-hoy). Se usan los
-# mismos cortes que el backtest del pronostico para que el proyecto hable un
-# solo idioma.
-CORTES_EVALUACION = ("2006-01-01", "2011-01-01", "2016-01-01")
-
-# Minimos de datos para que entrenar/evaluar tenga sentido; por debajo de esto
-# las metricas serian ruido (sobre todo en el modelo de magnitud, que solo usa
-# secuencias que tuvieron al menos una replica).
+CORTES_EVALUACION = config.CORTES_EVALUACION
 MIN_ENTRENAMIENTO = 50
 MIN_ENTRENAMIENTO_MAGNITUD = 20
+
+
+def calcular_distancia_costa_km(
+    latitudes: np.ndarray | float, longitudes: np.ndarray | float
+) -> np.ndarray:
+    """Calcula la distancia Haversine minima (km) al eje costero/subduccion del Peru."""
+    lat_arr = np.atleast_1d(np.asarray(latitudes, dtype=float))
+    lon_arr = np.atleast_1d(np.asarray(longitudes, dtype=float))
+    phi1 = np.radians(lat_arr)[:, None]
+    lam1 = np.radians(lon_arr)[:, None]
+    phi2 = np.radians(COSTA_REFERENCIA_PERU[:, 0])[None, :]
+    lam2 = np.radians(COSTA_REFERENCIA_PERU[:, 1])[None, :]
+    dphi = phi2 - phi1
+    dlam = lam2 - lam1
+    a = (
+        np.sin(dphi / 2.0) ** 2
+        + np.cos(phi1) * np.cos(phi2) * np.sin(dlam / 2.0) ** 2
+    )
+    distancias = 2.0 * 6371.0 * np.arcsin(np.sqrt(np.clip(a, 0.0, 1.0)))
+    return distancias.min(axis=1)
+
+
+def clasificar_regimen_profundidad(profundidad_km: np.ndarray | float) -> np.ndarray:
+    """Codifica el regimen hipocentral: 0=superficial (<60km), 1=intermedio (60-300km), 2=profundo (>300km)."""
+    prof = np.atleast_1d(np.asarray(profundidad_km, dtype=float))
+    regimen = np.zeros(len(prof), dtype=float)
+    regimen[(prof >= 60.0) & (prof <= 300.0)] = 1.0
+    regimen[prof > 300.0] = 2.0
+    return regimen
 
 
 def _metricas_regresion(
     real: list, pred: list, base: list | None = None, log_escala: bool = False
 ) -> dict:
-    """Metricas de una regresion a partir de las predicciones de todos los tramos.
-
-    'base' es la prediccion del baseline (siempre el promedio del entrenamiento):
-    el modelo solo se puede considerar util si le gana. 'log_escala' agrega el
-    error sobre log1p, que es la escala en la que el modelo realmente aprende
-    para el conteo de replicas (evita que una secuencia gigante domine la metrica).
-    """
-    real = np.concatenate(real) if real else np.array([])
-    pred = np.concatenate(pred) if pred else np.array([])
-    if len(real) == 0:
+    """Metricas de una regresion a partir de las predicciones de todos los tramos."""
+    real_arr = np.concatenate(real) if real else np.array([])
+    pred_arr = np.concatenate(pred) if pred else np.array([])
+    if len(real_arr) == 0:
         return {}
     resultado = {
-        "mae": float(mean_absolute_error(real, pred)),
-        "rmse": float(root_mean_squared_error(real, pred)),
-        "r2": float(r2_score(real, pred)),
-        "n_prueba": int(len(real)),
+        "mae": float(mean_absolute_error(real_arr, pred_arr)),
+        "rmse": float(root_mean_squared_error(real_arr, pred_arr)),
+        "r2": float(r2_score(real_arr, pred_arr)),
+        "n_prueba": int(len(real_arr)),
     }
     if log_escala:
         resultado["mae_log"] = float(
-            mean_absolute_error(np.log1p(real), np.log1p(pred))
+            mean_absolute_error(
+                np.log1p(np.maximum(real_arr, 0.0)),
+                np.log1p(np.maximum(pred_arr, 0.0)),
+            )
         )
     if base:
-        base = np.concatenate(base)
-        resultado["baseline_mae"] = float(mean_absolute_error(real, base))
-        resultado["baseline_r2"] = float(r2_score(real, base))
+        base_arr = np.concatenate(base)
+        resultado["baseline_mae"] = float(mean_absolute_error(real_arr, base_arr))
+        resultado["baseline_r2"] = float(r2_score(real_arr, base_arr))
     return resultado
 
 
 def ventana_gardner_knopoff(magnitud: float) -> tuple[float, float]:
     """Radio (km) y ventana temporal (dias) asociados a un sismo de magnitud dada."""
     magnitudes = np.array(sorted(TABLA_GARDNER_KNOPOFF), dtype=float)
-    radios = np.array([TABLA_GARDNER_KNOPOFF[m][0] for m in sorted(TABLA_GARDNER_KNOPOFF)])
-    dias = np.array([TABLA_GARDNER_KNOPOFF[m][1] for m in sorted(TABLA_GARDNER_KNOPOFF)])
+    radios = np.array(
+        [TABLA_GARDNER_KNOPOFF[m][0] for m in sorted(TABLA_GARDNER_KNOPOFF)]
+    )
+    dias = np.array(
+        [TABLA_GARDNER_KNOPOFF[m][1] for m in sorted(TABLA_GARDNER_KNOPOFF)]
+    )
     radio = float(np.interp(magnitud, magnitudes, radios))
     ventana = float(np.interp(magnitud, magnitudes, dias))
     return radio, ventana
@@ -124,7 +166,7 @@ def distancia_haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> f
         math.sin(dphi / 2) ** 2
         + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2) ** 2
     )
-    return 2 * radio_tierra * math.asin(math.sqrt(a))
+    return 2 * radio_tierra * math.asin(math.sqrt(min(max(a, 0.0), 1.0)))
 
 
 def declustering_gardner_knopoff(catalogo: pd.DataFrame) -> pd.DataFrame:
@@ -149,7 +191,6 @@ def declustering_gardner_knopoff(catalogo: pd.DataFrame) -> pd.DataFrame:
         mag_i = magnitudes[i]
         radio_km, ventana_dias = ventana_gardner_knopoff(mag_i)
 
-        # Busqueda binaria del limite temporal
         tiempo_limite = tiempos[i] + np.timedelta64(int(ventana_dias * 86400), "s")
         j_max = int(np.searchsorted(tiempos, tiempo_limite, side="right"))
         if j_max <= i + 1:
@@ -178,6 +219,61 @@ def declustering_gardner_knopoff(catalogo: pd.DataFrame) -> pd.DataFrame:
     return sub
 
 
+def _declustering_bucle_referencia(catalogo: pd.DataFrame) -> pd.DataFrame:
+    """Implementacion clasica en bucle sin pre-filtro ni searchsorted (para benchmark real)."""
+    sub = catalogo.reset_index(drop=True).copy()
+    tiempos = sub["datetime_utc"].to_numpy()
+    latitudes = sub["latitud"].to_numpy()
+    longitudes = sub["longitud"].to_numpy()
+    magnitudes = sub["magnitud"].to_numpy()
+    n = len(sub)
+    roles = np.array(["principal"] * n, dtype=object)
+    principal_idx = np.full(n, -1)
+
+    for i in range(n):
+        if roles[i] == "replica":
+            continue
+        radio_km, ventana_dias = ventana_gardner_knopoff(magnitudes[i])
+        j = i + 1
+        while j < n:
+            delta_dias = (tiempos[j] - tiempos[i]) / np.timedelta64(1, "D")
+            if delta_dias > ventana_dias:
+                break
+            distancia = distancia_haversine(
+                latitudes[i], longitudes[i], latitudes[j], longitudes[j]
+            )
+            if distancia <= radio_km and magnitudes[j] < magnitudes[i]:
+                roles[j] = "replica"
+                principal_idx[j] = i
+            j += 1
+
+    sub["rol"] = roles
+    sub["principal_idx"] = principal_idx
+    return sub
+
+
+def medir_benchmark_declustering(
+    catalogo: pd.DataFrame, muestra_n: int = 2500
+) -> dict[str, float]:
+    """Ejecuta un benchmark cronometrado real entre el declustering optimizado y el bucle clasico."""
+    sub = catalogo.tail(min(len(catalogo), int(muestra_n))).reset_index(drop=True)
+
+    t0_vec = time.perf_counter()
+    _ = declustering_gardner_knopoff(sub)
+    tiempo_vec = max(time.perf_counter() - t0_vec, 1e-6)
+
+    t0_bucle = time.perf_counter()
+    _ = _declustering_bucle_referencia(sub)
+    tiempo_bucle = max(time.perf_counter() - t0_bucle, 1e-6)
+
+    return {
+        "n_muestra": int(len(sub)),
+        "tiempo_vectorizado_s": round(float(tiempo_vec), 4),
+        "tiempo_bucle_s": round(float(tiempo_bucle), 4),
+        "speedup_x": round(float(tiempo_bucle / tiempo_vec), 2),
+    }
+
+
 def construir_secuencias(catalogo_etiquetado: pd.DataFrame) -> pd.DataFrame:
     """Resume cada secuencia: un sismo principal con el conteo y la mayor replica.
 
@@ -185,6 +281,7 @@ def construir_secuencias(catalogo_etiquetado: pd.DataFrame) -> pd.DataFrame:
     - ventana_gk_dias: duracion teorica de la ventana de replicas.
     - censurada_derecha: True si la ventana de replicas aun estaba abierta al terminar el catalogo.
     - n_replicas_m4: conteo de replicas con M >= 4.0 (homogeneo ante censura instrumental historica).
+    - magnitud_max_replica_m4: mayor replica considerando el umbral homogeneo M >= 4.0.
     """
     sub = catalogo_etiquetado.reset_index(drop=True)
     replicas = sub[sub["rol"] == "replica"]
@@ -193,9 +290,10 @@ def construir_secuencias(catalogo_etiquetado: pd.DataFrame) -> pd.DataFrame:
         magnitud_max_replica=("magnitud", "max"),
         t_ultima_replica=("datetime_utc", "max"),
     )
-    replicas_m4 = replicas[replicas["magnitud"] >= 4.0]
+    replicas_m4 = replicas[replicas["magnitud"] >= config.MC_COMPLETITUD_ML]
     stats_m4 = replicas_m4.groupby("principal_idx").agg(
         n_replicas_m4=("magnitud", "size"),
+        magnitud_max_replica_m4=("magnitud", "max"),
     )
     principales = sub[sub["rol"] == "principal"].copy()
     principales = principales.join(estadisticas, how="left")
@@ -203,7 +301,9 @@ def construir_secuencias(catalogo_etiquetado: pd.DataFrame) -> pd.DataFrame:
     principales["principal_idx"] = principales.index
     principales["n_replicas"] = principales["n_replicas"].fillna(0).astype(int)
     principales["n_replicas_m4"] = principales["n_replicas_m4"].fillna(0).astype(int)
-    principales["delta_bath"] = principales["magnitud"] - principales["magnitud_max_replica"]
+    principales["delta_bath"] = (
+        principales["magnitud"] - principales["magnitud_max_replica"]
+    )
     duracion = (
         principales["t_ultima_replica"] - principales["datetime_utc"]
     ).dt.total_seconds() / 86400.0
@@ -217,7 +317,9 @@ def construir_secuencias(catalogo_etiquetado: pd.DataFrame) -> pd.DataFrame:
     fecha_fin_ventana = principales["datetime_utc"] + pd.to_timedelta(
         principales["ventana_gk_dias"], unit="D"
     )
-    principales["censurada_derecha"] = (fecha_fin_ventana > fecha_max_catalogo).astype(bool)
+    principales["censurada_derecha"] = (
+        fecha_fin_ventana > fecha_max_catalogo
+    ).astype(bool)
 
     columnas = [
         "principal_idx",
@@ -238,13 +340,45 @@ def construir_secuencias(catalogo_etiquetado: pd.DataFrame) -> pd.DataFrame:
     return principales[columnas].reset_index(drop=True)
 
 
-def ajustar_omori(tiempos_replicas: np.ndarray, tiempo_principal: pd.Timestamp) -> dict | None:
-    """Ajusta la ley de Omori n(t) = K / (t + c)^p a la tasa diaria de replicas.
+def resumen_ley_bath(secuencias: pd.DataFrame) -> dict[str, dict[str, float | int]]:
+    """Audita y resume la Ley de Bath desglosando el efecto del truncamiento instrumental (Mc).
 
-    Devuelve K (productividad), c (offset inicial) y p (decaimiento). Un p cercano
-    a 1 confirma el comportamiento clasico: muchas replicas justo despues del
-    principal que decaen con el tiempo.
+    En el catalogo peruano (1960-2019), el umbral de completitud historico es Mc ~ 4.5.
+    Condicionar a tener >= 1 replica en sismos pequenos (M 4.5-5.0) fuerza
+    algebraicamente que delta_M = M_main - M_max_replica <= M_main - 4.5 (~0.38).
+    Al evaluar en sismos mayores (M >= 6.0 y M >= 6.5) libres de truncamiento,
+    delta_M converge al valor teorico clasico de Bath (~1.2).
     """
+    con_rep = secuencias.dropna(subset=["delta_bath"]).copy()
+
+    def _stats(df_sub: pd.DataFrame) -> dict[str, float | int]:
+        if df_sub.empty:
+            return {"n": 0, "media": float("nan"), "mediana": float("nan")}
+        s = df_sub["delta_bath"]
+        return {
+            "n": int(len(s)),
+            "media": round(float(s.mean()), 3),
+            "mediana": round(float(s.median()), 3),
+        }
+
+    return {
+        "catalogo_crudo_m3": _stats(con_rep),
+        "significativos_m5": _stats(
+            con_rep[con_rep["magnitud"] >= config.UMBRAL_BATH_SIGNIFICATIVO]
+        ),
+        "fuertes_m6": _stats(
+            con_rep[con_rep["magnitud"] >= config.UMBRAL_BATH_FUERTE]
+        ),
+        "mayores_m65": _stats(
+            con_rep[con_rep["magnitud"] >= config.UMBRAL_BATH_CLASICO]
+        ),
+    }
+
+
+def ajustar_omori(
+    tiempos_replicas: np.ndarray, tiempo_principal: pd.Timestamp
+) -> dict | None:
+    """Ajusta la ley de Omori n(t) = K / (t + c)^p a la tasa diaria de replicas."""
     dias = (tiempos_replicas - np.datetime64(tiempo_principal)) / np.timedelta64(1, "D")
     dias = dias[dias > 0]
     if len(dias) < 10:
@@ -285,7 +419,9 @@ def ajustar_omori(tiempos_replicas: np.ndarray, tiempo_principal: pd.Timestamp) 
 
 
 def ajustes_omori_secuencias(
-    catalogo_etiquetado: pd.DataFrame, secuencias: pd.DataFrame, maximo_secuencias: int = 50
+    catalogo_etiquetado: pd.DataFrame,
+    secuencias: pd.DataFrame,
+    maximo_secuencias: int = 50,
 ) -> list[dict]:
     """Ajusta la ley de Omori a las secuencias mas activas del catalogo."""
     sub = catalogo_etiquetado.reset_index(drop=True)
@@ -318,31 +454,31 @@ def ajustes_omori_secuencias(
 
 
 class ModeloPredictor:
-    """Modelo ML del agente: estima replicas esperadas y magnitud maxima de un sismo principal.
+    """Modelo ML en Dos Etapas (Hurdle) con intervalos cuantílicos P10/P50/P90 y completitud Mc >= 4.0.
 
-    Entrena dos Random Forest sobre las secuencias detectadas por el declustering:
-    uno para el numero de replicas y otro para la magnitud de la mayor replica.
-
-    La validacion es temporal y walk-forward: para cada corte se entrena SOLO con
-    las secuencias anteriores y se prueba con el tramo siguiente, de modo que las
-    metricas salgan de datos que el modelo nunca vio. El mismo conjunto de zonas
-    (KMeans) se ajusta unicamente con el entrenamiento de cada corte, sin fuga.
-
-    Al terminar la evaluacion, el modelo que queda para uso en produccion se
-    reentrena con TODO el catalogo, para no desperdiciar los sismos recientes.
+    Etapa 1: Clasificador calibrado (CalibratedClassifierCV + RandomForestClassifier)
+             que estima P(replicas >= 1 | X).
+    Etapa 2: Regresores de bosque aleatorio para conteo y magnitud maxima, usando la
+             distribucion empirica de los arboles para cuantificar incertidumbre (P10, P50, P90).
     """
 
     def __init__(
         self,
         fecha_corte: str = "2016-01-01",
-        semilla: int = 42,
+        semilla: int = config.SEMILLA_ML,
         cortes=CORTES_EVALUACION,
+        n_estimators: int = config.N_ARBOLES_RF,
+        mc_completitud: float = config.MC_COMPLETITUD_ML,
     ):
         self.fecha_corte = pd.Timestamp(fecha_corte)
         self.cortes = tuple(cortes)
         self.semilla = semilla
+        self.n_estimators = int(n_estimators)
+        self.mc_completitud = float(mc_completitud)
         self.kmeans = None
+        self.clf_replica = None
         self.rf_conteo = None
+        self.rf_conteo_pos = None
         self.rf_magnitud = None
         self.metricas: dict = {}
         self.evaluacion: dict = {}
@@ -353,53 +489,64 @@ class ModeloPredictor:
 
     def _preparar_entorno_espacial(self, catalogo: pd.DataFrame) -> None:
         radio_tierra = 6371.0
-        latitudes = np.radians(catalogo["latitud"].to_numpy())
-        x = radio_tierra * np.radians(catalogo["longitud"].to_numpy()) * np.cos(latitudes)
+        # Filtramos el entorno espacial a eventos con M >= Mc para evitar sesgo de red reciente
+        cat_mc = catalogo[catalogo["magnitud"] >= self.mc_completitud]
+        if len(cat_mc) < 10:
+            cat_mc = catalogo
+        latitudes = np.radians(cat_mc["latitud"].to_numpy())
+        x = radio_tierra * np.radians(cat_mc["longitud"].to_numpy()) * np.cos(latitudes)
         y = radio_tierra * latitudes
         self._coordenadas = np.column_stack([x, y])
         self._tree = cKDTree(self._coordenadas)
-        self._tiempos = catalogo["datetime_utc"].to_numpy()
+        self._tiempos = cat_mc["datetime_utc"].to_numpy()
 
-    def _contar_actividad_previa(self, eventos: pd.DataFrame) -> np.ndarray:
+    def _calcular_actividad_y_tasa_local(
+        self, eventos: pd.DataFrame
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Calcula actividad_previa_30d (200km) y tasa_local_historica (150km) estrictamente en t < t_evento."""
         latitudes = np.radians(eventos["latitud"].to_numpy())
         x = 6371.0 * np.radians(eventos["longitud"].to_numpy()) * np.cos(latitudes)
         y = 6371.0 * latitudes
         consultas = np.column_stack([x, y])
-        vecinos = self._tree.query_ball_point(consultas, r=200.0)
+        vecinos_200 = self._tree.query_ball_point(consultas, r=200.0)
+        vecinos_150 = self._tree.query_ball_point(consultas, r=150.0)
         tiempos_evento = eventos["datetime_utc"].to_numpy()
-        actividad = np.zeros(len(eventos), dtype=float)
-        for i, indices in enumerate(vecinos):
-            if len(indices) == 0:
-                continue
-            tiempos_vecinos = self._tiempos[indices]
-            limite_inferior = tiempos_evento[i] - np.timedelta64(30, "D")
-            actividad[i] = np.sum(
-                (tiempos_vecinos >= limite_inferior) & (tiempos_vecinos < tiempos_evento[i])
-            )
-        return actividad
+        actividad_30d = np.zeros(len(eventos), dtype=float)
+        tasa_hist = np.zeros(len(eventos), dtype=float)
+
+        for i in range(len(eventos)):
+            t_ev = tiempos_evento[i]
+            idx_200 = vecinos_200[i]
+            if idx_200:
+                t_vec = self._tiempos[idx_200]
+                lim_inf = t_ev - np.timedelta64(30, "D")
+                actividad_30d[i] = float(np.sum((t_vec >= lim_inf) & (t_vec < t_ev)))
+            idx_150 = vecinos_150[i]
+            if idx_150:
+                t_vec_150 = self._tiempos[idx_150]
+                previos = int(np.sum(t_vec_150 < t_ev))
+                tasa_hist[i] = float(np.log10(1.0 + previos))
+        return actividad_30d, tasa_hist
 
     def _caracteristicas_base(self, eventos: pd.DataFrame) -> pd.DataFrame:
-        """Variables que NO dependen del ajuste de zonas (se calculan una sola vez)."""
+        """Variables fisicas y sismotectonicas que NO dependen del ajuste de KMeans."""
         x = pd.DataFrame(index=eventos.index)
-        x["magnitud"] = eventos["magnitud"].to_numpy()
-        x["profundidad_km"] = eventos["profundidad_km"].to_numpy()
-        x["latitud"] = eventos["latitud"].to_numpy()
-        x["longitud"] = eventos["longitud"].to_numpy()
-        horas = eventos["datetime_utc"].dt.hour.to_numpy()
-        meses = eventos["datetime_utc"].dt.month.to_numpy()
-        x["hora_sin"] = np.sin(2 * np.pi * horas / 24)
-        x["hora_cos"] = np.cos(2 * np.pi * horas / 24)
-        x["mes_sin"] = np.sin(2 * np.pi * meses / 12)
-        x["mes_cos"] = np.cos(2 * np.pi * meses / 12)
-        x["actividad_previa_30d"] = self._contar_actividad_previa(eventos)
+        lats = eventos["latitud"].to_numpy(dtype=float)
+        lons = eventos["longitud"].to_numpy(dtype=float)
+        profs = eventos["profundidad_km"].to_numpy(dtype=float)
+        x["magnitud"] = eventos["magnitud"].to_numpy(dtype=float)
+        x["profundidad_km"] = profs
+        x["latitud"] = lats
+        x["longitud"] = lons
+        x["distancia_costa_km"] = calcular_distancia_costa_km(lats, lons)
+        x["regimen_profundidad"] = clasificar_regimen_profundidad(profs)
+        act_30d, tasa_hist = self._calcular_actividad_y_tasa_local(eventos)
+        x["tasa_local_historica"] = tasa_hist
+        x["actividad_previa_30d"] = act_30d
         return x
 
     def _ajustar_kmeans(self, eventos: pd.DataFrame) -> None:
-        """Ajusta las zonas (KMeans) SOLO con los eventos que se le entregan.
-
-        En la evaluacion se le pasan unicamente las secuencias de entrenamiento de
-        cada corte: nunca ve las de prueba. Evita la fuga clasica de datos.
-        """
+        """Ajusta las zonas (KMeans) SOLO con los eventos de entrenamiento entregados."""
         coordenadas = eventos[["latitud", "longitud"]].to_numpy()
         n = len(coordenadas)
         if n == 0:
@@ -425,24 +572,41 @@ class ModeloPredictor:
         base = self._caracteristicas_base(eventos)
         return self._agregar_zona(base, eventos)
 
+    def _crear_clasificador_calibrado(self, y_bin: np.ndarray):
+        base_clf = RandomForestClassifier(
+            n_estimators=max(100, self.n_estimators // 2),
+            max_depth=10,
+            min_samples_leaf=8,
+            random_state=self.semilla,
+            n_jobs=-1,
+        )
+        positivos = int(y_bin.sum())
+        negativos = int(len(y_bin) - positivos)
+        if positivos >= 10 and negativos >= 10:
+            return CalibratedClassifierCV(base_clf, method="sigmoid", cv=3)
+        return base_clf
+
     def entrenar(self, secuencias: pd.DataFrame, catalogo: pd.DataFrame) -> dict:
-        """Evalua por walk-forward temporal y reentrena el modelo de produccion.
-
-        Para cada corte de ``self.cortes`` entrena con las secuencias anteriores y
-        prueba con el tramo siguiente (2006-2011, 2011-2016, 2016-hoy), sin que los
-        tramos de prueba se solapen. Las metricas salen de juntar todos los tramos.
-
-        Al terminar, reentrena los Random Forest que quedan para producir alertas
-        con el catalogo completo, de modo que el agente en vivo use tambien los
-        sismos mas recientes.
-        """
+        """Evalua por walk-forward + holdout 80/20 sobre Mc>=4.0 y reentrena produccion."""
         self._preparar_entorno_espacial(catalogo)
-        secuencias = secuencias.reset_index(drop=True)
-        base = self._caracteristicas_base(secuencias)
-        fechas = secuencias["datetime_utc"]
-        n_replicas = secuencias["n_replicas"].to_numpy(dtype=float)
-        mag_max = secuencias["magnitud_max_replica"].to_numpy(dtype=float)
+        secuencias_todas = secuencias.reset_index(drop=True)
+
+        # Filtrar a secuencias con magnitud >= Mc_completitud (4.0) para eliminar
+        # la censura instrumental a la izquierda (eventos M 3.0-3.9 solo presentes en 2020-2026)
+        mascara_mc = secuencias_todas["magnitud"] >= self.mc_completitud
+        if mascara_mc.sum() >= MIN_ENTRENAMIENTO:
+            sec = secuencias_todas[mascara_mc].reset_index(drop=True)
+        else:
+            sec = secuencias_todas.copy()
+
+        base = self._caracteristicas_base(sec)
+        fechas = sec["datetime_utc"]
+        col_conteo = "n_replicas_m4" if "n_replicas_m4" in sec.columns else "n_replicas"
+        n_replicas = sec[col_conteo].to_numpy(dtype=float)
+        n_replicas_crudo = sec["n_replicas"].to_numpy(dtype=float)
+        mag_max = sec["magnitud_max_replica"].to_numpy(dtype=float)
         con_replica = ~np.isnan(mag_max)
+        tiene_replica_m4 = (n_replicas >= 1.0).astype(int)
         log_replicas = np.log1p(n_replicas)
 
         real_conteo, pred_conteo, base_conteo = [], [], []
@@ -464,11 +628,9 @@ class ModeloPredictor:
             if entrenamiento.sum() < MIN_ENTRENAMIENTO or prueba.sum() == 0:
                 continue
 
-            # Censura a la derecha: excluir del entrenamiento secuencias cuya ventana
-            # Gardner-Knopoff todavia no se habia cerrado a la fecha de corte.
-            if "ventana_gk_dias" in secuencias.columns:
+            if "ventana_gk_dias" in sec.columns:
                 censurada_corte = (
-                    fechas + pd.to_timedelta(secuencias["ventana_gk_dias"], unit="D") > corte
+                    fechas + pd.to_timedelta(sec["ventana_gk_dias"], unit="D") > corte
                 ).to_numpy()
                 entrena_conteo = entrenamiento & (~censurada_corte)
                 if entrena_conteo.sum() < MIN_ENTRENAMIENTO:
@@ -476,12 +638,11 @@ class ModeloPredictor:
             else:
                 entrena_conteo = entrenamiento
 
-            # El KMeans de zonas ve SOLO el entrenamiento de este corte.
-            self._ajustar_kmeans(secuencias[entrenamiento])
-            x = self._agregar_zona(base, secuencias).to_numpy()
+            self._ajustar_kmeans(sec[entrenamiento])
+            x = self._agregar_zona(base, sec).to_numpy()
 
             rf_conteo = RandomForestRegressor(
-                n_estimators=300, random_state=self.semilla, n_jobs=-1
+                n_estimators=self.n_estimators, random_state=self.semilla, n_jobs=-1
             )
             rf_conteo.fit(x[entrena_conteo], log_replicas[entrena_conteo])
             pred_conteo.append(np.expm1(rf_conteo.predict(x[prueba])))
@@ -500,7 +661,9 @@ class ModeloPredictor:
                 and prueba_mag.sum() > 0
             ):
                 rf_magnitud = RandomForestRegressor(
-                    n_estimators=300, random_state=self.semilla, n_jobs=-1
+                    n_estimators=self.n_estimators,
+                    random_state=self.semilla,
+                    n_jobs=-1,
                 )
                 rf_magnitud.fit(x[entrena_mag], mag_max[entrena_mag])
                 pred_magnitud.append(rf_magnitud.predict(x[prueba_mag]))
@@ -540,9 +703,9 @@ class ModeloPredictor:
         corte_80 = fechas.quantile(0.80)
         entrena_80 = (fechas < corte_80).to_numpy()
         prueba_80 = (fechas >= corte_80).to_numpy()
-        if "ventana_gk_dias" in secuencias.columns:
+        if "ventana_gk_dias" in sec.columns:
             censura_80 = (
-                fechas + pd.to_timedelta(secuencias["ventana_gk_dias"], unit="D") > corte_80
+                fechas + pd.to_timedelta(sec["ventana_gk_dias"], unit="D") > corte_80
             ).to_numpy()
             entrena_80_conteo = entrena_80 & (~censura_80)
             if entrena_80_conteo.sum() < MIN_ENTRENAMIENTO:
@@ -550,11 +713,30 @@ class ModeloPredictor:
         else:
             entrena_80_conteo = entrena_80
 
-        self._ajustar_kmeans(secuencias[entrena_80])
-        x_80 = self._agregar_zona(base, secuencias).to_numpy()
+        self._ajustar_kmeans(sec[entrena_80])
+        x_80 = self._agregar_zona(base, sec).to_numpy()
 
+        # Etapa 1 en Holdout 80/20: Clasificador Calibrado P(replicas >= 1)
+        clf_80 = self._crear_clasificador_calibrado(tiene_replica_m4[entrena_80_conteo])
+        clf_80.fit(x_80[entrena_80_conteo], tiene_replica_m4[entrena_80_conteo])
+        prob_80 = clf_80.predict_proba(x_80[prueba_80])[:, 1]
+        y_bin_prueba_80 = tiene_replica_m4[prueba_80]
+        brier_80 = float(brier_score_loss(y_bin_prueba_80, prob_80))
+        auc_80 = (
+            float(roc_auc_score(y_bin_prueba_80, prob_80))
+            if len(np.unique(y_bin_prueba_80)) > 1
+            else float("nan")
+        )
+        self.metricas["clasificador_hurdle"] = {
+            "brier_score": round(brier_80, 4),
+            "roc_auc": round(auc_80, 4) if not np.isnan(auc_80) else None,
+            "tasa_positiva_train": round(float(tiene_replica_m4[entrena_80_conteo].mean()), 4),
+            "tasa_positiva_test": round(float(y_bin_prueba_80.mean()), 4),
+        }
+
+        # Regresor directo sobre log1p(n_replicas_m4)
         rf_conteo_80 = RandomForestRegressor(
-            n_estimators=300, random_state=self.semilla, n_jobs=-1
+            n_estimators=self.n_estimators, random_state=self.semilla, n_jobs=-1
         )
         rf_conteo_80.fit(x_80[entrena_80_conteo], log_replicas[entrena_80_conteo])
         pred_c_80 = np.expm1(rf_conteo_80.predict(x_80[prueba_80]))
@@ -566,12 +748,56 @@ class ModeloPredictor:
             [n_replicas[prueba_80]], [pred_c_80], [base_c_80], log_escala=True
         )
 
+        # Regresor condicional Hurdle Etapa 2 (entrenado solo donde n_replicas_m4 >= 1)
+        entrena_80_pos = entrena_80_conteo & (n_replicas >= 1.0)
+        metrica_hurdle_80 = {}
+        if entrena_80_pos.sum() >= MIN_ENTRENAMIENTO_MAGNITUD:
+            rf_pos_80 = RandomForestRegressor(
+                n_estimators=self.n_estimators, random_state=self.semilla, n_jobs=-1
+            )
+            rf_pos_80.fit(x_80[entrena_80_pos], log_replicas[entrena_80_pos])
+            pred_cond_80 = np.expm1(rf_pos_80.predict(x_80[prueba_80]))
+            pred_hurdle_80 = prob_80 * pred_cond_80
+            metrica_hurdle_80 = _metricas_regresion(
+                [n_replicas[prueba_80]], [pred_hurdle_80], [base_c_80], log_escala=True
+            )
+        self.metricas["hurdle_vs_directo"] = {
+            "directo_log_rf": metrica_c_80,
+            "hurdle_dos_etapas": metrica_hurdle_80,
+        }
+
+        # Comparativa explicita contra el conteo crudo M>=3.0 (con sesgo instrumental)
+        log_crudo = np.log1p(n_replicas_crudo)
+        rf_crudo_80 = RandomForestRegressor(
+            n_estimators=self.n_estimators, random_state=self.semilla, n_jobs=-1
+        )
+        rf_crudo_80.fit(x_80[entrena_80_conteo], log_crudo[entrena_80_conteo])
+        pred_crudo_80 = np.expm1(rf_crudo_80.predict(x_80[prueba_80]))
+        base_crudo_80 = np.full(
+            int(prueba_80.sum()),
+            float(np.expm1(log_crudo[entrena_80_conteo].mean())),
+        )
+        metrica_crudo_80 = _metricas_regresion(
+            [n_replicas_crudo[prueba_80]],
+            [pred_crudo_80],
+            [base_crudo_80],
+            log_escala=True,
+        )
+        self.metricas["comparativa_completitud"] = {
+            "mc_aplicado": self.mc_completitud,
+            "secuencias_totales_m3": int(len(secuencias_todas)),
+            "secuencias_homogeneas_m4": int(len(sec)),
+            "excluidas_bajo_mc": int(len(secuencias_todas) - len(sec)),
+            "holdout_homogeneo_m4": metrica_c_80,
+            "holdout_crudo_m3": metrica_crudo_80,
+        }
+
         entrena_m_80 = entrena_80 & con_replica
         prueba_m_80 = prueba_80 & con_replica
         metrica_m_80 = {}
         if entrena_m_80.sum() >= MIN_ENTRENAMIENTO_MAGNITUD and prueba_m_80.sum() > 0:
             rf_mag_80 = RandomForestRegressor(
-                n_estimators=300, random_state=self.semilla, n_jobs=-1
+                n_estimators=self.n_estimators, random_state=self.semilla, n_jobs=-1
             )
             rf_mag_80.fit(x_80[entrena_m_80], mag_max[entrena_m_80])
             pred_m_80 = rf_mag_80.predict(x_80[prueba_m_80])
@@ -591,29 +817,49 @@ class ModeloPredictor:
             "magnitud": metrica_m_80,
         }
 
-        # Modelo de produccion: reentrenado con todo el catalogo.
-        # Excluye del modelo de conteo las secuencias aun censuradas a la derecha
-        # para evitar sesgo negativo en eventos muy recientes.
-        self._ajustar_kmeans(secuencias)
-        x_final = self._agregar_zona(base, secuencias).to_numpy()
+        # Modelo de produccion: reentrenado con las secuencias completas Mc>=4.0
+        self._ajustar_kmeans(sec)
+        x_final = self._agregar_zona(base, sec).to_numpy()
 
         censuradas = (
-            secuencias["censurada_derecha"].to_numpy()
-            if "censurada_derecha" in secuencias.columns
-            else np.zeros(len(secuencias), dtype=bool)
+            sec["censurada_derecha"].to_numpy()
+            if "censurada_derecha" in sec.columns
+            else np.zeros(len(sec), dtype=bool)
         )
         entrena_prod_conteo = ~censuradas
         if entrena_prod_conteo.sum() < MIN_ENTRENAMIENTO:
-            entrena_prod_conteo = np.ones(len(secuencias), dtype=bool)
+            entrena_prod_conteo = np.ones(len(sec), dtype=bool)
 
-        self.rf_conteo = RandomForestRegressor(
-            n_estimators=300, random_state=self.semilla, n_jobs=-1
+        # Clasificador calibrado Etapa 1 de produccion
+        self.clf_replica = self._crear_clasificador_calibrado(
+            tiene_replica_m4[entrena_prod_conteo]
         )
-        self.rf_conteo.fit(x_final[entrena_prod_conteo], log_replicas[entrena_prod_conteo])
+        self.clf_replica.fit(
+            x_final[entrena_prod_conteo], tiene_replica_m4[entrena_prod_conteo]
+        )
+
+        # Regresores Etapa 2 de produccion
+        self.rf_conteo = RandomForestRegressor(
+            n_estimators=self.n_estimators, random_state=self.semilla, n_jobs=-1
+        )
+        self.rf_conteo.fit(
+            x_final[entrena_prod_conteo], log_replicas[entrena_prod_conteo]
+        )
+
+        entrena_prod_pos = entrena_prod_conteo & (n_replicas >= 1.0)
+        self.rf_conteo_pos = None
+        if entrena_prod_pos.sum() >= MIN_ENTRENAMIENTO_MAGNITUD:
+            self.rf_conteo_pos = RandomForestRegressor(
+                n_estimators=self.n_estimators, random_state=self.semilla, n_jobs=-1
+            )
+            self.rf_conteo_pos.fit(
+                x_final[entrena_prod_pos], log_replicas[entrena_prod_pos]
+            )
+
         self.rf_magnitud = None
         if con_replica.sum() > 0:
             self.rf_magnitud = RandomForestRegressor(
-                n_estimators=300, random_state=self.semilla, n_jobs=-1
+                n_estimators=self.n_estimators, random_state=self.semilla, n_jobs=-1
             )
             self.rf_magnitud.fit(x_final[con_replica], mag_max[con_replica])
 
@@ -625,60 +871,132 @@ class ModeloPredictor:
                 zip(FEATURES, self.rf_magnitud.feature_importances_.round(4))
             )
 
-        entrenadas = secuencias.copy()
+        entrenadas = sec.copy()
         entrenadas["bin_magnitud"] = (entrenadas["magnitud"] * 2).round(0) / 2
-        tabla = entrenadas.groupby("bin_magnitud")["n_replicas"].apply(
+        tabla = entrenadas.groupby("bin_magnitud")[col_conteo].apply(
             lambda n: float((n > 0).mean())
         )
         self.prob_replica_por_magnitud = tabla.to_dict()
 
         self.metricas["censura"] = {
-            "total_secuencias": int(len(secuencias)),
+            "total_secuencias_catalogo": int(len(secuencias_todas)),
+            "total_secuencias": int(len(sec)),
             "completas": int(entrena_prod_conteo.sum()),
             "censuradas_derecha": int(censuradas.sum()),
+            "excluidas_izquierda_mc": int(len(secuencias_todas) - len(sec)),
         }
-        self.metricas["n_entrenamiento"] = int(len(secuencias))
+        self.metricas["n_entrenamiento"] = int(len(sec))
         return self.metricas
 
     def predecir(self, evento: dict) -> dict:
-        """Predice replicas esperadas y magnitud maxima para un sismo principal nuevo."""
+        """Predice replicas esperadas, probabilidad calibrada e intervalos P10/P50/P90."""
         fila = pd.DataFrame(
             {
                 "datetime_utc": [pd.Timestamp(evento["datetime_utc"])],
-                "latitud": [evento["latitud"]],
-                "longitud": [evento["longitud"]],
-                "profundidad_km": [evento["profundidad_km"]],
-                "magnitud": [evento["magnitud"]],
+                "latitud": [float(evento["latitud"])],
+                "longitud": [float(evento["longitud"])],
+                "profundidad_km": [float(evento["profundidad_km"])],
+                "magnitud": [float(evento["magnitud"])],
             }
         )
-        x = self._caracteristicas(fila).to_numpy()
-        n_esperado = float(np.expm1(self.rf_conteo.predict(x)[0]))
-        n_esperado = max(n_esperado, 0.0)
+        df_feat = self._caracteristicas(fila)
+        x = df_feat.to_numpy()
+        dist_costa = float(df_feat["distancia_costa_km"].iloc[0])
+
+        # Etapa 1: Probabilidad calibrada de >= 1 replica
+        probabilidad = None
+        if getattr(self, "clf_replica", None) is not None:
+            try:
+                probabilidad = float(self.clf_replica.predict_proba(x)[0, 1])
+            except Exception:
+                probabilidad = None
+        if probabilidad is None:
+            bin_magnitud = round(evento["magnitud"] * 2) / 2
+            probabilidad = self.prob_replica_por_magnitud.get(bin_magnitud)
+            if probabilidad is None and self.prob_replica_por_magnitud:
+                binario_cercano = min(
+                    self.prob_replica_por_magnitud,
+                    key=lambda b: abs(b - bin_magnitud),
+                )
+                probabilidad = self.prob_replica_por_magnitud[binario_cercano]
+        probabilidad = float(np.clip(probabilidad if probabilidad is not None else 0.1, 0.0, 1.0))
+
+        # Etapa 2: Conteo esperado e intervalos cuantílicos P10, P50, P90 desde los arboles
+        arboles_c = np.array(
+            [np.expm1(est.predict(x)[0]) for est in self.rf_conteo.estimators_],
+            dtype=float,
+        )
+        arboles_c = np.maximum(arboles_c, 0.0)
+        n_directo = float(np.expm1(self.rf_conteo.predict(x)[0]))
+        if getattr(self, "rf_conteo_pos", None) is not None:
+            n_cond = float(np.expm1(self.rf_conteo_pos.predict(x)[0]))
+            n_esperado = max(0.5 * n_directo + 0.5 * (probabilidad * n_cond), 0.0)
+        else:
+            n_esperado = max(n_directo, 0.0)
+
+        p10_c, p50_c, p90_c = np.percentile(arboles_c, [10, 50, 90])
+
+        # Magnitud maxima condicional e intervalos P10, P50, P90
         m_max_esperada = None
-        if self.rf_magnitud is not None and n_esperado >= 0.5:
-            m_max_esperada = float(self.rf_magnitud.predict(x)[0])
-        bin_magnitud = round(evento["magnitud"] * 2) / 2
-        probabilidad = self.prob_replica_por_magnitud.get(bin_magnitud)
-        if probabilidad is None and self.prob_replica_por_magnitud:
-            binario_cercano = min(
-                self.prob_replica_por_magnitud,
-                key=lambda b: abs(b - bin_magnitud),
+        m_p10, m_p50, m_p90 = None, None, None
+        if self.rf_magnitud is not None:
+            arboles_m = np.array(
+                [est.predict(x)[0] for est in self.rf_magnitud.estimators_],
+                dtype=float,
             )
-            probabilidad = self.prob_replica_por_magnitud[binario_cercano]
+            m_p10, m_p50, m_p90 = (
+                float(np.percentile(arboles_m, 10)),
+                float(np.percentile(arboles_m, 50)),
+                float(np.percentile(arboles_m, 90)),
+            )
+            if n_esperado >= 0.5 or probabilidad >= 0.35:
+                m_max_esperada = float(self.rf_magnitud.predict(x)[0])
+
         radio_km, ventana_dias = ventana_gardner_knopoff(evento["magnitud"])
         return {
-            "n_replicas_esperadas": n_esperado,
-            "magnitud_max_esperada": m_max_esperada,
-            "prob_al_menos_una_replica": probabilidad,
+            "n_replicas_esperadas": round(float(n_esperado), 2),
+            "n_replicas_p10": round(float(p10_c), 2),
+            "n_replicas_p50": round(float(p50_c), 2),
+            "n_replicas_p90": round(float(p90_c), 2),
+            "magnitud_max_esperada": (
+                round(float(m_max_esperada), 2) if m_max_esperada is not None else None
+            ),
+            "magnitud_max_p10": round(float(m_p10), 2) if m_p10 is not None else None,
+            "magnitud_max_p50": round(float(m_p50), 2) if m_p50 is not None else None,
+            "magnitud_max_p90": round(float(m_p90), 2) if m_p90 is not None else None,
+            "prob_al_menos_una_replica": round(float(probabilidad), 4),
             "radio_vigilancia_km": radio_km,
             "ventana_vigilancia_dias": ventana_dias,
+            "distancia_costa_km": round(dist_costa, 1),
         }
 
 
-def nivel_riesgo(magnitud: float, n_esperado: float) -> str:
-    """Regla de decision del agente: convierte el diagnostico en un nivel de alerta."""
-    if magnitud >= 6.5 or n_esperado >= 20:
+def nivel_riesgo(
+    magnitud: float,
+    n_esperado: float,
+    profundidad_km: float = 40.0,
+    distancia_costa_km: float = 50.0,
+    n_p90: float | None = None,
+) -> str:
+    """Regla de decision calibrada por magnitud, productividad de replicas, profundidad y exposicion.
+
+    - Sismos profundos (>300 km) sufren fuerte atenuacion geometrica y generan muy
+      pocas replicas sentidas en superficie -> penalizacion hacia la baja (-0.8 M equivalente).
+    - Sismos superficiales (<60 km) cercanos a la costa/ciudades (<120 km) tienen
+      mayor impacto operativo -> incremento de sensibilidad (+0.2 M equivalente).
+    """
+    mag_efectiva = float(magnitud)
+    if profundidad_km > 300.0:
+        mag_efectiva -= 0.85
+    elif profundidad_km > 120.0:
+        mag_efectiva -= 0.30
+    elif profundidad_km < 60.0 and distancia_costa_km <= 120.0:
+        mag_efectiva += 0.15
+
+    replicas_ref = max(float(n_esperado), float(n_p90 or 0.0) * 0.55)
+
+    if mag_efectiva >= 6.4 or replicas_ref >= 15.0:
         return "ALTO"
-    if magnitud >= 5.5 or n_esperado >= 5:
+    if mag_efectiva >= 5.4 or replicas_ref >= 3.5:
         return "MEDIO"
     return "BAJO"

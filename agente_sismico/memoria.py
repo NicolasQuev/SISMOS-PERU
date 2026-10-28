@@ -23,6 +23,7 @@ class MemoriaSismica:
     modelos: dict = field(default_factory=dict)
     ajustes_omori: list = field(default_factory=list)
     delta_bath_medio: float | None = None
+    resumen_bath: dict = field(default_factory=dict)
     pronostico: dict | None = None
     pronostico_regional: list = field(default_factory=list)
     metricas: dict = field(default_factory=dict)
@@ -46,8 +47,24 @@ class MemoriaSismica:
             )
         if self.secuencias is not None:
             con_replicas = (self.secuencias["n_replicas"] > 0).sum()
-            lineas.append(f"Secuencias con al menos una replica: {con_replicas}")
-        if self.delta_bath_medio is not None:
+            con_replicas_m4 = (
+                (self.secuencias["n_replicas_m4"] > 0).sum()
+                if "n_replicas_m4" in self.secuencias.columns
+                else con_replicas
+            )
+            lineas.append(
+                f"Secuencias con al menos una replica: {con_replicas} (M>=3.0) | {con_replicas_m4} (Mc>=4.0 homogeneo)"
+            )
+        if self.resumen_bath:
+            m65 = self.resumen_bath.get("mayores_m65", {})
+            m50 = self.resumen_bath.get("significativos_m5", {})
+            crudo = self.resumen_bath.get("catalogo_crudo_m3", {})
+            lineas.append(
+                f"Ley de Bath (delta M): M>=6.5 sin truncamiento = {m65.get('media', float('nan')):.2f} "
+                f"(mediana {m65.get('mediana', float('nan')):.2f}) | M>=5.0 = {m50.get('media', float('nan')):.2f} | "
+                f"catalogo crudo M>=3.0 = {crudo.get('media', float('nan')):.2f}"
+            )
+        elif self.delta_bath_medio is not None:
             lineas.append(
                 f"Ley de Bath observada: delta M medio = {self.delta_bath_medio:.2f}"
             )

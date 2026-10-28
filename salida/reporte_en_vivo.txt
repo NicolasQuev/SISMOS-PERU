@@ -1,13 +1,13 @@
 ============================================================
    REPORTE EN VIVO - AGENTE SISMICO DEL PERU
-   Consulta: 26/10/2026 07:10 (hora Peru) | Fuente: IGP-CENSIS
+   Consulta: 27/10/2026 19:33 (hora Peru) | Fuente: IGP-CENSIS
 ============================================================
 
 RESUMEN RAPIDO
 --------------
   Eventos nuevos        : ninguno desde la ultima consulta
   Alertas de riesgo     : NINGUNA
-  Secuencia mas activa  : M5.4 zona de Moyobamba (10/09) | 10 replicas | ultima: ayer 17:52
+  Secuencia mas activa  : M7.2 zona de Marcona (20/08) | 13 replicas | ultima: ayer 20:30
   Pronostico 30 dias    : 95% de un M>=5.0 | 29% de un M>=6.0
   Zona mas propensa     : Pucallpa (33% de un M>=5.0 en 30 dias)
 
@@ -61,17 +61,19 @@ Historia del Peru (desde 1552): 37 terremotos de magnitud 7.5 o mas en 407 anos 
 
 SECUENCIAS ACTIVAS (con replicas en los ultimos 30 dias)
 --------------------------------------------------------
-M5.4 zona de Moyobamba (10/09) | 10 replicas | ultima: ayer 17:52
-M5.1 Camaná (11/10) | 5 replicas | ultima: ayer 12:11
-M7.2 zona de Marcona (20/08) | 12 replicas | ultima: ayer 02:11
+M7.2 zona de Marcona (20/08) | 13 replicas | ultima: ayer 20:30
+M5.4 zona de Moyobamba (10/09) | 10 replicas | ultima: 25/10 17:52
+M5.1 Camaná (11/10) | 5 replicas | ultima: 25/10 12:11
 M5.5 Piura (13/06) | 22 replicas | ultima: 24/10 15:57
 M4.9 Trujillo (20/09) | 4 replicas | ultima: 24/10 01:46
 
 ULTIMOS 20 EVENTOS DEL PERU (clasificados por el agente)
 --------------------------------------------------------
-  ayer 17:52 | M3.6 | zona de Moyobamba    | REPLICA del M5.4 zona de Moyobamba (a 80 km)
-  ayer 12:11 | M4.5 | Camaná               | REPLICA del M5.1 Camaná (a 107 km)
-  ayer 02:11 | M4.6 | Marcona              | REPLICA del M7.2 zona de Marcona (a 193 km)
+  ayer 20:30 | M3.5 | zona de Marcona      | REPLICA del M7.2 zona de Marcona (a 50 km)
+  ayer 14:47 | M3.8 | Chimbote             | PRINCIPAL (su secuencia lleva 0 replicas)
+ 25/10 17:52 | M3.6 | zona de Moyobamba    | REPLICA del M5.4 zona de Moyobamba (a 80 km)
+ 25/10 12:11 | M4.5 | Camaná               | REPLICA del M5.1 Camaná (a 107 km)
+ 25/10 02:11 | M4.6 | Marcona              | REPLICA del M7.2 zona de Marcona (a 193 km)
  24/10 15:57 | M4.6 | zona de Piura        | REPLICA del M5.5 Piura (a 69 km)
  24/10 01:46 | M3.6 | Chimbote             | REPLICA del M4.9 Trujillo (a 35 km)
  23/10 13:38 | M4.0 | zona de Moyobamba    | REPLICA del M5.4 zona de Moyobamba (a 138 km)
@@ -87,8 +89,6 @@ ULTIMOS 20 EVENTOS DEL PERU (clasificados por el agente)
  16/10 20:50 | M3.8 | Ica                  | REPLICA del M5.4 Huancayo (a 128 km)
  15/10 15:08 | M3.8 | Huancayo             | REPLICA del M5.4 Huancayo (a 99 km)
  15/10 14:37 | M3.6 | frente a Lima        | REPLICA del M4.4 Lima (a 41 km)
- 14/10 20:16 | M3.6 | Lima                 | REPLICA del M4.8 Lima (a 82 km)
- 13/10 22:31 | M3.9 | zona de Chimbote     | PRINCIPAL (su secuencia lleva 0 replicas)
 
 Graficos: salida/graficos/mapa_vivo.png, 07_gutenberg_richter.png, 08_probabilidades.png, 09_probabilidades_regionales.png
 Nota tecnica: cerebro sin cambios desde la ultima consulta.
