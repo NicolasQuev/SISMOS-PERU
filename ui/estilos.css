@@ -1,14 +1,51 @@
-/* Tema Observatorio Geofísico Sobrio (CENSIS / IGP) — Sin gradientes saturados ni estética "AI slop" */
+/* ==========================================================================
+   SISMOS-PERÚ · Sistema de Diseño Sala de Situación (CENSIS / IGP)
+   Dirección visual: Centro de Operaciones Gubernamental Moderno (NASA / COEN)
+   Tokens oficiales:
+     --bg:      #0B0F14
+     --surface: #121821
+     --border:  #233040
+     --accent:  #5B8DB8
+     --text:    #E6EDF3
+     --text-2:  #8A99AB
+     --ok:      #3FA672
+     --warn:    #D9A441
+     --crit:    #D9654B
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+
+:root {
+    --bg: #0B0F14;
+    --surface: #121821;
+    --surface-2: #17202C;
+    --border: #233040;
+    --accent: #5B8DB8;
+    --text: #E6EDF3;
+    --text-2: #8A99AB;
+    --ok: #3FA672;
+    --warn: #D9A441;
+    --crit: #D9654B;
+}
 
 .stApp {
-    background-color: #0d1015;
-    color: #e6edf3;
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 .block-container {
-    padding-top: 1.25rem;
-    padding-bottom: 2.25rem;
-    max-width: 1460px;
+    padding-top: 3.3rem !important;
+    padding-bottom: 2.0rem !important;
+    padding-left: 1.8rem !important;
+    padding-right: 1.8rem !important;
+    max-width: 1620px;
+}
+
+/* Barra lateral estilo consola de operaciones */
+section[data-testid="stSidebar"] {
+    background-color: #0E131B !important;
+    border-right: 1px solid var(--border) !important;
 }
 
 /* Accesibilidad por teclado (WCAG 2.4.7 Focus Visible) */
@@ -18,129 +55,120 @@ input:focus-visible,
 select:focus-visible,
 [role="tab"]:focus-visible,
 summary:focus-visible {
-    outline: 2px solid #79a6c8 !important;
+    outline: 2px solid #5B8DB8 !important;
     outline-offset: 2px !important;
 }
 
-/* Tarjetas de métricas sobrias y sin truncamiento de texto */
-div[data-testid="stMetric"] {
-    background-color: #141820;
-    padding: 14px 16px;
-    border-radius: 8px;
-    border: 1px solid #252b36;
+/* Pestañas de navegación tipo Sala de Control */
+div[data-testid="stTabs"] button[role="tab"] {
+    font-family: 'IBM Plex Sans', sans-serif !important;
+    font-weight: 600 !important;
+    font-size: 0.90rem !important;
+    color: var(--text-2) !important;
+    padding: 8px 16px !important;
+    border-radius: 6px 6px 0 0 !important;
 }
 
-div[data-testid="stMetricLabel"],
-div[data-testid="stMetricLabel"] p {
+div[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
+    color: var(--text) !important;
+    background-color: var(--surface) !important;
+    border-bottom: 2px solid var(--accent) !important;
+}
+
+/* Tarjetas de métricas sobrias con soporte para sparklines y CERO truncamiento "..." */
+div[data-testid="stMetric"] {
+    background-color: var(--surface);
+    padding: 12px 15px !important;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    height: auto !important;
+    min-height: 98px;
+    overflow: visible !important;
+}
+
+div[data-testid="stMetric"] > div,
+div[data-testid="stMetric"] div {
+    overflow: visible !important;
+    white-space: normal !important;
+    text-overflow: unset !important;
+}
+
+[data-testid="stMetricLabel"],
+[data-testid="stMetricLabel"] > div,
+[data-testid="stMetricLabel"] [data-testid="stMarkdownContainer"],
+[data-testid="stMetricLabel"] [data-testid="stMarkdownContainer"] p {
     font-size: 0.82rem !important;
-    color: #9ca6b5 !important;
+    color: var(--text-2) !important;
     font-weight: 600 !important;
     white-space: normal !important;
     overflow: visible !important;
     text-overflow: unset !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
     line-height: 1.3 !important;
+    height: auto !important;
+    max-width: 100% !important;
+    display: block !important;
 }
 
-div[data-testid="stMetricValue"] {
+[data-testid="stMetricValue"],
+[data-testid="stMetricValue"] > div,
+[data-testid="stMetricValue"] [data-testid="stMarkdownContainer"],
+[data-testid="stMetricValue"] [data-testid="stMarkdownContainer"] p {
+    font-family: 'IBM Plex Mono', monospace !important;
+    font-variant-numeric: tabular-nums !important;
     font-size: 1.48rem !important;
     font-weight: 700 !important;
-    color: #f0f4f8 !important;
-}
-
-div[data-testid="stMetricDelta"],
-div[data-testid="stMetricDelta"] div {
+    color: var(--text) !important;
     white-space: normal !important;
     overflow: visible !important;
     text-overflow: unset !important;
-    font-size: 0.78rem !important;
+    line-height: 1.2 !important;
+    height: auto !important;
+    max-width: 100% !important;
+    display: block !important;
 }
 
-/* Cabecera institucional sobria */
-.censis-banner {
-    background-color: #141820;
-    border: 1px solid #252b36;
-    border-left: 4px solid #c2593f;
+[data-testid="stMetricDelta"] {
+    display: block !important;
+    border-radius: 5px !important;
+    padding: 3px 7px !important;
+    margin-top: 3px !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: unset !important;
+    height: auto !important;
+    max-width: 100% !important;
+    background-color: rgba(91, 141, 184, 0.12) !important;
+}
+
+[data-testid="stMetricDelta"] [data-testid="stMarkdownContainer"],
+[data-testid="stMetricDelta"] [data-testid="stMarkdownContainer"] p {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: unset !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    font-size: 0.76rem !important;
+    line-height: 1.3 !important;
+    color: #9EC5E6 !important;
+    display: block !important;
+}
+
+/* Ocultar la flecha "↑" automática de Streamlit cuando el subtítulo es descriptivo */
+[data-testid="stMetricDelta"] svg,
+[data-testid="stMetricDeltaIcon-Up"],
+[data-testid="stMetricDeltaIcon-Down"] {
+    display: none !important;
+}
+
+/* Barra Superior Institucional SISMOS-PERÚ (Mockup 01–07) */
+.sismos-topbar {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
     border-radius: 8px;
-    padding: 16px 20px;
-    margin-bottom: 16px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 12px;
-}
-
-.censis-title {
-    font-size: 1.35rem;
-    font-weight: 700;
-    color: #f0f4f8;
-    margin: 0;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.censis-sub {
-    color: #9ca6b5;
-    font-size: 0.88rem;
-    margin-top: 4px;
-    line-height: 1.4;
-}
-
-.pulse-dot {
-    width: 9px;
-    height: 9px;
-    background-color: #388e6c;
-    border-radius: 50%;
-    display: inline-block;
-}
-
-.igp-link-btn {
-    background-color: #1c222d;
-    border: 1px solid #343d4d;
-    color: #d0dae5 !important;
-    padding: 7px 14px;
-    border-radius: 6px;
-    text-decoration: none !important;
-    font-size: 0.83rem;
-    font-weight: 600;
-    display: inline-block;
-}
-
-.igp-link-btn:hover {
-    background-color: #252d3b;
-    border-color: #56637a;
-    color: #ffffff !important;
-}
-
-/* Estado Operativo (sobrio, institucional) */
-.coe-semaforo {
-    border-radius: 8px;
-    padding: 16px 20px;
-    margin-bottom: 16px;
-    border: 1px solid #252b36;
-    background-color: #141820;
-}
-
-.coe-semaforo-verde {
-    border-left: 5px solid #388e6c;
-}
-
-.coe-semaforo-ambar {
-    border-left: 5px solid #d19a42;
-}
-
-.coe-semaforo-rojo {
-    border-left: 5px solid #c2593f;
-}
-
-/* Barra informativa del último sismo sobre el mapa */
-.gps-callout {
-    background-color: #141820;
-    border: 1px solid #252b36;
-    border-left: 4px solid #c2593f;
-    border-radius: 8px;
-    padding: 12px 16px;
+    padding: 11px 18px;
     margin-bottom: 12px;
     display: flex;
     justify-content: space-between;
@@ -149,110 +177,261 @@ div[data-testid="stMetricDelta"] div {
     gap: 12px;
 }
 
-.gps-pin-badge {
-    background-color: #c2593f;
-    color: #ffffff;
+.sismos-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.sismos-coat {
+    width: 34px;
+    height: 34px;
+    border-radius: 6px;
+    background-color: #1A2330;
+    border: 1px solid #2E3F54;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     font-weight: 700;
-    font-size: 0.74rem;
-    padding: 3px 9px;
-    border-radius: 4px;
+    font-size: 0.85rem;
+    color: #E6EDF3;
     letter-spacing: 0.03em;
-    text-transform: uppercase;
-    display: inline-block;
 }
 
-.pred-badge {
-    background-color: #1d2633;
-    border: 1px solid #344357;
-    color: #c5d1de;
-    font-weight: 600;
-    font-size: 0.74rem;
-    padding: 3px 9px;
-    border-radius: 4px;
-    display: inline-block;
+.sismos-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--text);
+    margin: 0;
+    letter-spacing: 0.01em;
 }
 
-.filter-warn-badge {
-    background-color: #292114;
-    border: 1px solid #8a6421;
-    color: #ebd098;
-    font-weight: 600;
+.sismos-title span.acronym {
+    color: #7FB0D9;
+    font-family: 'IBM Plex Mono', monospace;
+    font-weight: 700;
+}
+
+.sismos-subtitle {
     font-size: 0.78rem;
-    padding: 4px 10px;
-    border-radius: 4px;
-    margin-top: 6px;
+    color: var(--text-2);
+    margin-top: 1px;
+}
+
+.sismos-telemetry {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.chip-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    border: 1px solid transparent;
+}
+
+.chip-online {
+    background-color: rgba(63, 166, 114, 0.13);
+    border-color: rgba(63, 166, 114, 0.40);
+    color: #6CD49F;
+}
+
+.chip-utc {
+    background-color: #17202B;
+    border-color: var(--border);
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.76rem;
+}
+
+.chip-warn {
+    background-color: rgba(217, 164, 65, 0.15);
+    border-color: rgba(217, 164, 65, 0.45);
+    color: #F0C36D;
+}
+
+.chip-crit {
+    background-color: rgba(217, 101, 75, 0.18);
+    border-color: rgba(217, 101, 75, 0.50);
+    color: #F28B73;
+}
+
+.dot-online {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background-color: var(--ok);
     display: inline-block;
 }
 
-/* Arquitectura y Stack */
-.arch-step {
-    background-color: #141820;
-    border: 1px solid #252b36;
-    border-top: 2px solid #4f84a8;
+/* Feed de últimos sismos en Sala de Situación (Mockup 01) */
+.event-feed-card {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
     border-radius: 8px;
-    padding: 14px;
+    padding: 12px 14px;
+    margin-top: 8px;
+}
+
+.event-feed-header {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+}
+
+.event-feed-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 7px 0;
+    border-bottom: 1px solid #1A2330;
+    font-size: 0.81rem;
+}
+
+.event-feed-row:last-child {
+    border-bottom: none;
+    padding-bottom: 2px;
+}
+
+.event-loc {
+    color: var(--text);
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.event-sub {
+    color: var(--text-2);
+    font-size: 0.73rem;
+    margin-left: 14px;
+}
+
+.event-mag {
+    font-family: 'IBM Plex Mono', monospace;
+    font-weight: 700;
+    color: var(--text);
+    text-align: right;
+}
+
+.event-depth {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.73rem;
+    color: var(--text-2);
+    text-align: right;
+}
+
+/* Diagrama de Pipeline Horizontal (Mockup 04) */
+.pipeline-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    margin: 8px 0 16px 0;
+}
+
+.pipeline-node {
+    background-color: #1A2636;
+    border: 1px solid #2F4562;
+    border-top: 3px solid var(--accent);
+    border-radius: 7px;
+    padding: 12px 14px;
+    position: relative;
+}
+
+.pipeline-node-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 700;
+    font-size: 0.88rem;
+    color: var(--text);
+    margin-bottom: 4px;
+}
+
+.pipeline-node-desc {
+    font-size: 0.76rem;
+    color: var(--text-2);
+    line-height: 1.35;
+}
+
+/* Botón enlace externo IGP */
+.igp-link-btn {
+    background-color: #17202C;
+    border: 1px solid var(--border);
+    color: #C9D7E6 !important;
+    padding: 6px 12px;
+    border-radius: 6px;
+    text-decoration: none !important;
+    font-size: 0.80rem;
+    font-weight: 600;
+    display: inline-block;
+}
+
+.igp-link-btn:hover {
+    background-color: #1F2C3D;
+    border-color: var(--accent);
+    color: #FFFFFF !important;
+}
+
+/* Hoja de vista previa de Boletín Oficial (Mockup 07) */
+.boletin-preview {
+    background-color: #F8FAFC;
+    color: #0F172A;
+    border: 1px solid #CBD5E1;
+    border-radius: 8px;
+    padding: 18px 20px;
+    margin-bottom: 12px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.boletin-preview h4 {
+    color: #0F172A !important;
+    margin: 0 0 4px 0;
+    font-size: 1.02rem;
+    font-weight: 700;
+    border-bottom: 2px solid #1E293B;
+    padding-bottom: 6px;
+}
+
+.boletin-preview p,
+.boletin-preview li {
+    color: #334155 !important;
+    font-size: 0.80rem;
+    line-height: 1.45;
+}
+
+/* Tarjetas de arquitectura y stack en desplegable */
+.arch-step {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 2px solid var(--accent);
+    border-radius: 8px;
+    padding: 12px 14px;
     height: 100%;
 }
 
 .arch-step h4 {
     margin: 0 0 6px 0;
-    font-size: 0.92rem;
-    color: #e6edf3;
+    font-size: 0.88rem;
+    color: var(--text);
 }
 
 .arch-step p {
     margin: 0;
-    font-size: 0.83rem;
-    color: #b1bac4;
-    line-height: 1.45;
-}
-
-.tech-summary-box {
-    background-color: #141820;
-    border: 1px solid #252b36;
-    border-left: 4px solid #388e6c;
-    border-radius: 8px;
-    padding: 16px 20px;
-    margin: 14px 0 18px 0;
-}
-
-.tech-cat-card {
-    background-color: #0d1015;
-    border: 1px solid #222731;
-    border-radius: 6px;
-    padding: 12px 14px;
-    height: 100%;
-}
-
-.tech-cat-title {
-    font-size: 0.78rem;
-    font-weight: 700;
-    color: #9ca6b5;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    margin-bottom: 8px;
-}
-
-.tech-pill {
-    display: inline-block;
-    background-color: #1b212c;
-    border: 1px solid #2f3847;
-    color: #d0dae5;
-    font-size: 0.75rem;
-    font-weight: 500;
-    padding: 2px 8px;
-    border-radius: 4px;
-    margin: 2px 4px 2px 0;
-}
-
-.tech-pill-green {
-    background-color: #14261f;
-    border-color: #295241;
-    color: #9cd4bc;
-}
-
-.tech-pill-amber {
-    background-color: #261f13;
-    border-color: #594522;
-    color: #e3c188;
+    font-size: 0.80rem;
+    color: var(--text-2);
+    line-height: 1.4;
 }

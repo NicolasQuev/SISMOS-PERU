@@ -944,7 +944,7 @@ class AgenteSismico:
             "creado": datetime.datetime.now().isoformat(timespec="seconds"),
         }
         os.makedirs(os.path.dirname(self.ruta_cerebro), exist_ok=True)
-        joblib.dump(paquete, self.ruta_cerebro, compress=3)
+        joblib.dump(paquete, self.ruta_cerebro, compress=0)
         print(f"[MEMORIA] Cerebro persistido en {self.ruta_cerebro}")
 
     def _cargar_cerebro(self) -> bool:

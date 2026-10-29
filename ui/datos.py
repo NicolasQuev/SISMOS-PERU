@@ -1,7 +1,6 @@
-"""Carga de datos, normalización de esquemas y acciones operativas para el panel Streamlit."""
+"""Carga de datos ultrarrápida, normalización de esquemas y acciones operativas para Streamlit."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
 import json
 from pathlib import Path
 from typing import Any
@@ -13,16 +12,12 @@ import streamlit as st
 
 from agente_sismico.agente import AgenteSismico
 from agente_sismico.config import (
-    CARPETA_GRAFICOS,
     CARPETA_SALIDA,
-    RUTA_BACKTEST_TXT,
     RUTA_CEREBRO,
     RUTA_CONTORNO_PERU,
     RUTA_ESTADO_VIVO,
     RUTA_HISTORICO,
     RUTA_INSTRUMENTAL,
-    RUTA_METRICAS_RESUMEN,
-    RUTA_REPORTE_VIVO,
 )
 from agente_sismico.percepcion import sensor_historico
 from agente_sismico.razonamiento import nivel_riesgo, ventana_gardner_knopoff
@@ -94,7 +89,7 @@ def predecir_evento_completo(
     tasa_local_historica: float = 0.0,
 ) -> dict[str, Any]:
     del actividad_previa_30d, tasa_local_historica
-    ts = pd.Timestamp(fecha) if fecha is not None else pd.Timestamp.now(tz=None)
+    ts = pd.Timestamp(fecha) if fecha is not None else pd.Timestamp("2026-08-29")
     res = modelo.predecir(
         {
             "datetime_utc": ts,
@@ -137,13 +132,25 @@ def _normalizar_paquete_cerebro(paquete: dict[str, Any]) -> dict[str, Any]:
     cat["fecha_utc"] = pd.to_datetime(cat["datetime_utc"])
     if "es_replica" not in cat.columns:
         cat["es_replica"] = cat["rol"] == "replica"
+    if "id_secuencia" not in cat.columns:
+        if "principal_idx" in cat.columns:
+            cat["id_secuencia"] = cat["principal_idx"]
+        elif "id_principal" in cat.columns:
+            cat["id_secuencia"] = cat["id_principal"]
+        else:
+            cat["id_secuencia"] = -1
 
     sec = paquete["secuencias"].copy()
     sec["fecha_utc"] = pd.to_datetime(sec["datetime_utc"])
     if "mag_max_replica" not in sec.columns:
         sec["mag_max_replica"] = sec["magnitud_max_replica"]
     if "id_secuencia" not in sec.columns:
-        sec["id_secuencia"] = sec["id_principal"] if "id_principal" in sec.columns else np.arange(1, len(sec) + 1)
+        if "principal_idx" in sec.columns:
+            sec["id_secuencia"] = sec["principal_idx"]
+        elif "id_principal" in sec.columns:
+            sec["id_secuencia"] = sec["id_principal"]
+        else:
+            sec["id_secuencia"] = np.arange(1, len(sec) + 1)
 
     modelo = paquete["modelo"]
     m = dict(paquete.get("metricas") or getattr(modelo, "metricas", {}))
@@ -182,7 +189,6 @@ def _normalizar_paquete_cerebro(paquete: dict[str, Any]) -> dict[str, Any]:
     if not hasattr(modelo, "predecir_evento"):
         modelo.predecir_evento = lambda **kw: predecir_evento_completo(modelo, **kw)
 
-    # Pronóstico nacional a DataFrame
     pron_dict = paquete.get("pronostico") or {}
     filas_pron = []
     tasas_anuales = pron_dict.get("tasas_anuales", {})
@@ -198,7 +204,6 @@ def _normalizar_paquete_cerebro(paquete: dict[str, Any]) -> dict[str, Any]:
                     "tasa_anual_observada": tasa_u,
                 }
             )
-        # Incluir horizonte de 365 días
         filas_pron.append(
             {
                 "magnitud_umbral": float(m_u),
@@ -216,7 +221,6 @@ def _normalizar_paquete_cerebro(paquete: dict[str, Any]) -> dict[str, Any]:
         "duracion_anios": pron_dict.get("anos_base", 66.0),
     }
 
-    # Pronóstico regional a DataFrame
     reg_list = paquete.get("pronostico_regional") or []
     filas_reg = []
     for z in reg_list:
@@ -267,19 +271,19 @@ def _normalizar_paquete_cerebro(paquete: dict[str, Any]) -> dict[str, Any]:
         "gr_nacional": gr_nac,
         "ley_bath_resumen": paquete.get("resumen_bath") or m.get("resumen_bath") or {},
         "benchmark_ingesta": {
-            "excel_s": ing_raw.get("tiempo_excel_seg", 0.792),
-            "parquet_s": ing_raw.get("tiempo_parquet_seg", 0.0057),
+            "excel_s": ing_raw.get("tiempo_excel_s", ing_raw.get("tiempo_excel_seg", 0.792)),
+            "parquet_s": ing_raw.get("tiempo_parquet_s", ing_raw.get("tiempo_parquet_seg", 0.0057)),
             "speedup_x": ing_raw.get("speedup_x", 139.5),
         },
         "benchmark_declustering": {
-            "bucle_s": dec_raw.get("tiempo_bucle_seg", 0.213),
-            "vectorizado_s": dec_raw.get("tiempo_vectorizado_seg", 0.0195),
+            "bucle_s": dec_raw.get("tiempo_bucle_s", dec_raw.get("tiempo_bucle_seg", 0.213)),
+            "vectorizado_s": dec_raw.get("tiempo_vectorizado_s", dec_raw.get("tiempo_vectorizado_seg", 0.0195)),
             "speedup_x": dec_raw.get("speedup_x", 10.9),
         },
     }
 
 
-@st.cache_resource(show_spinner="Cargando cerebro del agente sísmico...")
+@st.cache_resource(show_spinner=False)
 def cargar_cerebro_cache(mtime: float) -> dict[str, Any] | None:
     del mtime
     if not RUTA_CEREBRO.exists():
@@ -333,44 +337,89 @@ def _calcular_secuencias_activas_cache(mtime: float, ref_iso: str) -> pd.DataFra
     modelo = cerebro["modelo"]
     t_ref = sec["fecha_utc"].max()
     recientes = sec[sec["fecha_utc"] >= t_ref - pd.Timedelta(days=1000)].copy()
+    if len(recientes) == 0:
+        return pd.DataFrame()
+
+    # Filtrar vectorizadamente las que tienen ventana abierta
+    ventanas = np.array([ventana_gardner_knopoff_dias(float(m)) for m in recientes["magnitud"]])
+    dts = (t_ref - recientes["fecha_utc"]).dt.total_seconds().to_numpy() / 86400.0
+    mascara_abierta = (dts >= 0.0) & (dts < ventanas)
+    if not mascara_abierta.any():
+        return pd.DataFrame()
+
+    abiertas = recientes[mascara_abierta].copy().reset_index(drop=True)
+    ventanas_ab = ventanas[mascara_abierta]
+    dts_ab = dts[mascara_abierta]
+
+    # Predicción por lote vectorizada (una sola pasada por matriz X en vez de bucle fila por fila)
+    df_feat = modelo._caracteristicas(
+        pd.DataFrame(
+            {
+                "datetime_utc": abiertas["fecha_utc"],
+                "latitud": abiertas["latitud"].astype(float),
+                "longitud": abiertas["longitud"].astype(float),
+                "profundidad_km": abiertas["profundidad_km"].astype(float),
+                "magnitud": abiertas["magnitud"].astype(float),
+            }
+        )
+    )
+    X = df_feat.to_numpy()
+    dists_costa = df_feat["distancia_costa_km"].to_numpy()
+
+    if getattr(modelo, "clf_replica", None) is not None:
+        probs = np.clip(modelo.clf_replica.predict_proba(X)[:, 1], 0.0, 1.0)
+    else:
+        probs = np.full(len(abiertas), 0.35)
+
+    # Evaluar los árboles en lote (matriz de forma [n_estimators, n_secuencias])
+    mat_arboles = np.expm1(np.array([est.predict(X) for est in modelo.rf_conteo.estimators_]))
+    mat_arboles = np.maximum(mat_arboles, 0.0)
+    p10_arr, p50_arr, p90_arr = np.percentile(mat_arboles, [10, 50, 90], axis=0)
+
+    n_dir = np.maximum(np.expm1(modelo.rf_conteo.predict(X)), 0.0)
+    if getattr(modelo, "rf_conteo_pos", None) is not None:
+        n_cond = np.maximum(np.expm1(modelo.rf_conteo_pos.predict(X)), 0.0)
+        n_esp_arr = 0.5 * n_dir + 0.5 * (probs * n_cond)
+    else:
+        n_esp_arr = n_dir
 
     filas: list[dict[str, Any]] = []
-    for _, s in recientes.iterrows():
+    for idx, s in abiertas.iterrows():
         m = float(s["magnitud"])
-        T_ventana = float(ventana_gardner_knopoff_dias(m))
-        dt = float((t_ref - s["fecha_utc"]).total_seconds() / 86400.0)
-        if 0.0 <= dt < T_ventana:
-            pred = predecir_evento_completo(
-                modelo=modelo,
-                magnitud=m,
-                profundidad_km=float(s["profundidad_km"]),
-                latitud=float(s["latitud"]),
-                longitud=float(s["longitud"]),
-                fecha=s["fecha_utc"],
-            )
-            filas.append(
-                {
-                    "id_secuencia": int(s["id_secuencia"]),
-                    "fecha_principal": s["fecha_utc"],
-                    "latitud": float(s["latitud"]),
-                    "longitud": float(s["longitud"]),
-                    "profundidad_km": float(s["profundidad_km"]),
-                    "magnitud_principal": m,
-                    "replicas_observadas": int(s["n_replicas"]),
-                    "replicas_m4_obs": int(s.get("n_replicas_m4", 0)),
-                    "replicas_esperadas_ml": round(pred["replicas_esperadas"], 1),
-                    "replicas_p10_ml": round(pred.get("replicas_p10", 0.0), 1),
-                    "replicas_p50_ml": round(pred.get("replicas_p50", 0.0), 1),
-                    "replicas_p90_ml": round(pred.get("replicas_p90", 0.0), 1),
-                    "prob_al_menos_una": float(pred.get("prob_al_menos_una_replica", 0.0)),
-                    "nivel_riesgo": str(pred.get("nivel_riesgo", "BAJO")),
-                    "ventana_dias": round(T_ventana, 1),
-                    "dias_transcurridos": round(dt, 1),
-                    "dias_restantes": round(T_ventana - dt, 1),
-                    "progreso_pct": round(100.0 * dt / T_ventana, 1),
-                    "radio_km": round(float(radio_gardner_knopoff_km(m)), 1),
-                }
-            )
+        T_v = float(ventanas_ab[idx])
+        dt = float(dts_ab[idx])
+        n_esp = float(n_esp_arr[idx])
+        n_p90 = float(p90_arr[idx])
+        riesgo = nivel_riesgo(
+            magnitud=m,
+            n_esperado=n_esp,
+            profundidad_km=float(s["profundidad_km"]),
+            distancia_costa_km=float(dists_costa[idx]),
+            n_p90=n_p90,
+        )
+        filas.append(
+            {
+                "id_secuencia": int(s["id_secuencia"]),
+                "fecha_principal": s["fecha_utc"],
+                "latitud": float(s["latitud"]),
+                "longitud": float(s["longitud"]),
+                "profundidad_km": float(s["profundidad_km"]),
+                "magnitud_principal": m,
+                "replicas_observadas": int(s["n_replicas"]),
+                "replicas_m4_obs": int(s.get("n_replicas_m4", 0)),
+                "replicas_esperadas_ml": round(n_esp, 1),
+                "replicas_p10_ml": round(float(p10_arr[idx]), 1),
+                "replicas_p50_ml": round(float(p50_arr[idx]), 1),
+                "replicas_p90_ml": round(n_p90, 1),
+                "prob_al_menos_una": float(probs[idx]),
+                "nivel_riesgo": str(riesgo),
+                "ventana_dias": round(T_v, 1),
+                "dias_transcurridos": round(dt, 1),
+                "dias_restantes": round(T_v - dt, 1),
+                "progreso_pct": round(100.0 * dt / T_v, 1),
+                "radio_km": round(float(radio_gardner_knopoff_km(m)), 1),
+            }
+        )
     df = pd.DataFrame(filas)
     if len(df) > 0:
         df = df.sort_values(

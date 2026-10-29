@@ -1,17 +1,60 @@
-# Entorno virtual de Python: se crea con ejecutar.sh / ejecutar.bat
+# ==========================================
+# Entornos virtuales de Python
+# ==========================================
 .venv/
+env/
+venv/
+ENV/
+*.egg-info/
+dist/
+build/
 
-# Bytecode compilado y cache de tests
+# ==========================================
+# Bytecode compilado y cache de pruebas
+# ==========================================
 __pycache__/
 *.py[cod]
+*$py.class
 .pytest_cache/
+.coverage
+htmlcov/
 
-# Cache columnar de datos
+# ==========================================
+# Caches de datos intermedios
+# ==========================================
 *.parquet
 
-# Artefactos pesados o autogenerados en salida/
+# ==========================================
+# Modelos pesados de Machine Learning (>100MB)
+# ==========================================
+*.joblib
 salida/modelos/*.joblib
+
+# ==========================================
+# Salidas autogeneradas del pipeline
+# ==========================================
 salida/*.csv
+salida/*.txt
+salida/*.json
 salida/graficos/*.png
-salida/log_*.txt
-salida/datos_vivo/igp_vivo_reciente.xlsx
+salida/datos_vivo/*.xlsx
+salida/datos_vivo/estado.json
+salida/historico/*
+
+# Documentos compilados/binarios generados localmente
+GUIA_DE_ESTUDIO_AGENTE_SISMICO.html
+GUIA_DE_ESTUDIO_AGENTE_SISMICO.pdf
+
+# ==========================================
+# Archivos temporales de sistema / IDE
+# ==========================================
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# ==========================================
+# Excepciones que SI se conservan en el repositorio
+# ==========================================
+!salida/**/.gitkeep
+!salida/datos_vivo/peru_contorno.json

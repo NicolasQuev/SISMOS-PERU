@@ -16,7 +16,6 @@ def test_estructura_modular_ui():
         BASE_DIR / "ui" / "componentes" / "mapa.py",
         BASE_DIR / "ui" / "componentes" / "graficos_interactivos.py",
         BASE_DIR / "ui" / "vistas" / "__init__.py",
-        BASE_DIR / "ui" / "vistas" / "ciudadano_coe.py",
         BASE_DIR / "ui" / "vistas" / "resumen.py",
         BASE_DIR / "ui" / "vistas" / "pronostico.py",
         BASE_DIR / "ui" / "vistas" / "secuencias.py",
@@ -31,10 +30,6 @@ def test_estructura_modular_ui():
     lineas_app = (BASE_DIR / "app.py").read_text(encoding="utf-8").splitlines()
     assert len(lineas_app) <= 160, f"app.py sigue siendo monolítico ({len(lineas_app)} líneas)"
 
-    coe_txt = (BASE_DIR / "ui" / "vistas" / "ciudadano_coe.py").read_text(encoding="utf-8")
-    assert "Lista de Verificación" not in coe_txt
-    assert "¿Qué hacer ahora?" not in coe_txt
-
 
 def test_sin_use_container_width_y_wcag_css():
     archivos_revisar = [BASE_DIR / "app.py"] + list((BASE_DIR / "ui").rglob("*.py"))
@@ -46,6 +41,12 @@ def test_sin_use_container_width_y_wcag_css():
 
     css = (BASE_DIR / "ui" / "estilos.css").read_text(encoding="utf-8")
     assert ":focus-visible" in css, "ui/estilos.css debe incluir reglas :focus-visible para accesibilidad de teclado"
+    assert '[data-testid="stMetricLabel"] [data-testid="stMarkdownContainer"]' in css, (
+        "ui/estilos.css debe desactivar el truncamiento de stMarkdownContainer dentro de stMetricLabel"
+    )
+    assert '[data-testid="stMetricDelta"] [data-testid="stMarkdownContainer"]' in css, (
+        "ui/estilos.css debe desactivar el truncamiento de stMarkdownContainer dentro de stMetricDelta"
+    )
 
 
 def test_mapa_pydeck_voronoi_zoom_y_text_layer_ascii():
@@ -146,7 +147,8 @@ def test_streamlit_apptest_renderiza_y_zoom_funciona():
     assert not at.exception, f"Excepción en Streamlit AppTest: {at.exception}"
 
     etiquetas_tabs = [t.label for t in at.tabs]
-    for esperado in ["Ciudadanía y COE", "Resumen", "Pronóstico", "Secuencias", "Modelo ML", "Validación", "Simulador", "Galería"]:
+    assert "Ciudadanía y COE" not in etiquetas_tabs
+    for esperado in ["Resumen", "Pronóstico", "Secuencias", "Modelo ML", "Validación", "Simulador", "Galería"]:
         assert any(esperado in et for et in etiquetas_tabs), (
             f"No se encontró la pestaña con ortografía correcta '{esperado}' en {etiquetas_tabs}"
         )
