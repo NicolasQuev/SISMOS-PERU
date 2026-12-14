@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Version=1.0
-Name=Agente Sismico (ejecutar)
-Comment=Ejecutar el ciclo completo del agente sismico
-Exec=konsole --noclose -e /home/nicolasaqs/Escritorio/MachineLearning/MachineLearnin/ejecutar.sh
-Icon=utilities-terminal
-Terminal=false
-Categories=Utility;

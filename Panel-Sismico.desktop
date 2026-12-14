@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Version=1.0
-Name=Panel Sismico (Streamlit)
-Comment=Abrir el panel web del agente sismico
-Exec=konsole --noclose -e /home/nicolasaqs/Escritorio/MachineLearning/MachineLearnin/panel.sh
-Icon=utilities-terminal
-Terminal=false
-Categories=Utility;

@@ -52,6 +52,8 @@ GUIA_DE_ESTUDIO_AGENTE_SISMICO.pdf
 Thumbs.db
 .idea/
 .vscode/
+*.desktop
+docs/superpowers/
 
 # ==========================================
 # Excepciones que SI se conservan en el repositorio
