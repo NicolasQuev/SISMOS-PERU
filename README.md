@@ -80,8 +80,8 @@ Rather than making scientifically invalid deterministic earthquake predictions, 
 #### 1. Clone & Set Up Environment
 
 ```bash
-git clone https://github.com/NicolasQuev/MachineLearnin.git
-cd MachineLearnin
+git clone https://github.com/NicolasQuev/SISMOS-PERU.git
+cd SISMOS-PERU
 
 python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
